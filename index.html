@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoMestre: Continentes do Mundo</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fontes Google -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 50% 30%, #0f2942 0%, #071322 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Estilo do Mapa Oceânico */
+        .ocean-bg {
+            background-color: #0b2545;
+            background-image: 
+                linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Interatividade das regiões no SVG */
+        .continent-group {
+            cursor: pointer;
+            transition: transform 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        .continent-group:hover {
+            filter: brightness(1.22) drop-shadow(0 0 10px rgba(255, 255, 255, 0.45));
+            transform: scale(1.02);
+        }
+
+        .continent-group:active {
+            transform: scale(0.98);
+        }
+
+        /* Animações de acerto e erro no mapa */
+        @keyframes pulseCorrect {
+            0%, 100% { filter: brightness(1.4) drop-shadow(0 0 16px #22c55e); }
+            50% { filter: brightness(1.7) drop-shadow(0 0 24px #4ade80); }
+        }
+
+        @keyframes shakeWrong {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+
+        .continent-correct {
+            animation: pulseCorrect 0.6s ease-in-out 2;
+        }
+
+        .continent-wrong {
+            animation: shakeWrong 0.4s ease-in-out;
+            filter: brightness(0.7) saturate(1.5) drop-shadow(0 0 12px #ef4444);
+        }
+
+        /* Botões estilizados para jogos */
+        .btn-game {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-game:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-game:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between select-none">
+
+    <!-- CABEÇALHO SUPERIOR -->
+    <header class="w-full px-4 py-3 bg-slate-900/80 backdrop-blur-md border-b border-slate-700/70 flex items-center justify-between sticky top-0 z-30">
+        <div class="flex items-center gap-2.5 cursor-pointer" onclick="returnToMenu()">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-2xl shadow-lg">
+                🌍
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-wide bg-gradient-to-r from-sky-300 via-emerald-300 to-amber-200 bg-clip-text text-transparent">
+                    GeoMestre
+                </h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block -mt-1">Explorador dos Continentes</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Recorde Salvo -->
+            <div class="bg-slate-800/90 border border-amber-500/40 text-amber-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5" title="Seu maior recorde salvo">
+                <span>🏆</span> <span class="hidden md:inline">Recorde:</span> <span id="highScoreHeader">0</span>
+            </div>
+
+            <!-- Botão de Informação sobre Divisões Continentais -->
+            <button onclick="toggleInfoModal(true)" class="btn-game bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5" title="Entenda a divisão dos continentes">
+                <span>📚</span> <span class="hidden sm:inline">Divisão Geográfica</span>
+            </button>
+
+            <!-- Botão de Som -->
+            <button id="soundToggleBtn" onclick="toggleSound()" class="btn-game bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 p-2 rounded-xl text-base" title="Alternar Som">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="flex-grow flex items-center justify-center p-3 sm:p-5 w-full max-w-6xl mx-auto">
+
+        <!-- 1. TELA INICIAL (MENU) -->
+        <section id="menuScreen" class="w-full max-w-3xl text-center space-y-5 my-auto">
+            <div class="bg-slate-800/80 backdrop-blur-md border border-slate-700 p-6 sm:p-8 rounded-3xl shadow-2xl space-y-5">
+                <div class="inline-block bg-sky-500/20 text-sky-300 border border-sky-500/30 px-4 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wide uppercase">
+                    Geografia Interativa • +180 Desafios Únicos
+                </div>
+                
+                <h2 class="text-3xl sm:text-5xl font-bold text-white leading-tight">
+                    Domine o Mapa-Múndi! 🗺️
+                </h2>
+                
+                <p class="text-slate-300 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+                    Escolha a divisão continental, ajuste o nível de desafio e teste seus conhecimentos sobre países, capitais, relevo e hidrografia mundial.
+                </p>
+
+                <!-- Configurações: Divisão Geográfica e Dificuldade -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-left">
+                    <!-- Seleção de Modelo Continental -->
+                    <div class="bg-slate-900/75 p-4 rounded-2xl border border-slate-700/80 flex flex-col justify-between">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">1. Divisão Geográfica:</p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="model8Btn" onclick="setContinentModel(8)" class="py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-sky-600 border-sky-400 text-white shadow-md">
+                                    8 Regiões
+                                </button>
+                                <button id="model6Btn" onclick="setContinentModel(6)" class="py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700">
+                                    6 Continentes
+                                </button>
+                            </div>
+                        </div>
+                        <p id="modelDesc" class="text-[11px] text-slate-400 mt-2.5 leading-snug">
+                            Divide a América em: Norte, Central e Sul.
+                        </p>
+                    </div>
+
+                    <!-- Seleção de Dificuldade -->
+                    <div class="bg-slate-900/75 p-4 rounded-2xl border border-slate-700/80 flex flex-col justify-between">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">2. Nível de Dificuldade:</p>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button id="diffEasyBtn" onclick="setDifficulty('easy')" class="py-2 px-2 rounded-xl text-xs font-bold border transition bg-emerald-600 border-emerald-400 text-white shadow-md">
+                                    Fácil
+                                </button>
+                                <button id="diffMediumBtn" onclick="setDifficulty('medium')" class="py-2 px-2 rounded-xl text-xs font-bold border transition bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700">
+                                    Médio
+                                </button>
+                                <button id="diffHardBtn" onclick="setDifficulty('hard')" class="py-2 px-2 rounded-xl text-xs font-bold border transition bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700">
+                                    Mestre 🔥
+                                </button>
+                            </div>
+                        </div>
+                        <p id="diffDesc" class="text-[11px] text-slate-400 mt-2.5 leading-snug">
+                            3 vidas • 25s por rodada • 65 perguntas únicas fáceis (12 por rodada).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Botões de Modos de Jogo -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+                    <!-- Modo 1 -->
+                    <button onclick="startGame('explore')" class="btn-game group bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 p-4 sm:p-5 rounded-2xl text-left border border-emerald-300/30 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl sm:text-3xl bg-white/20 p-2 rounded-xl">🧭</span>
+                            <span class="text-[11px] font-bold bg-black/25 px-2.5 py-1 rounded-full text-emerald-100">Clássico</span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg sm:text-xl font-bold text-white group-hover:translate-x-1 transition-transform">Modo Exploração</h3>
+                            <p class="text-xs text-emerald-100 mt-1">
+                                Clique diretamente no continente solicitado no mapa-múndi.
+                            </p>
+                        </div>
+                    </button>
+
+                    <!-- Modo 2: DESAFIO DOS PAÍSES -->
+                    <button onclick="startGame('countries')" class="btn-game group bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 p-4 sm:p-5 rounded-2xl text-left border border-amber-300/40 flex flex-col justify-between relative overflow-hidden">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl sm:text-3xl bg-white/20 p-2 rounded-xl">🏳️</span>
+                            <span class="text-[11px] font-bold bg-black/30 px-2.5 py-1 rounded-full text-amber-100">Países</span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg sm:text-xl font-bold text-white group-hover:translate-x-1 transition-transform">Desafio dos Países</h3>
+                            <p class="text-xs text-amber-100 mt-1">
+                                De potências famosas a nações quase desconhecidas: onde fica cada país?
+                            </p>
+                        </div>
+                    </button>
+
+                    <!-- Modo 3 -->
+                    <button onclick="startGame('quiz')" class="btn-game group bg-gradient-to-br from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 p-4 sm:p-5 rounded-2xl text-left border border-indigo-300/30 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl sm:text-3xl bg-white/20 p-2 rounded-xl">🧠</span>
+                            <span class="text-[11px] font-bold bg-black/25 px-2.5 py-1 rounded-full text-indigo-100">Quiz Geral</span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg sm:text-xl font-bold text-white group-hover:translate-x-1 transition-transform">Relevo, Rios & Maravilhas</h3>
+                            <p class="text-xs text-indigo-100 mt-1">
+                                Descubra onde ficam desertos, estreitos, ilhas e cadeias montanhosas.
+                            </p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. TELA DO JOGO -->
+        <section id="gameScreen" class="hidden w-full flex-col gap-3 sm:gap-4">
+            
+            <!-- HUD Superior (Vidas, Cronômetro, Pontos, Combo, Progresso) -->
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+                <!-- Vidas e Dificuldade -->
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1" id="livesDisplay" title="Suas vidas restantes">
+                        <span class="text-xl sm:text-2xl">❤️</span>
+                        <span class="text-xl sm:text-2xl">❤️</span>
+                        <span class="text-xl sm:text-2xl">❤️</span>
+                    </div>
+                    <span id="hudDifficultyBadge" class="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        Fácil
+                    </span>
+                </div>
+
+                <!-- Cronômetro -->
+                <div id="timerContainer" class="hidden items-center gap-1.5 bg-red-950/80 border border-red-500/50 text-red-200 px-3 py-1 rounded-xl font-display font-bold text-base sm:text-lg shadow-inner">
+                    <span>⏱️</span>
+                    <span id="timerValue">25</span>s
+                </div>
+
+                <!-- Barra de Progresso -->
+                <div class="flex-grow max-w-xs mx-2 hidden lg:block">
+                    <div class="flex justify-between text-xs text-slate-400 mb-1 font-bold">
+                        <span>Progresso</span>
+                        <span id="questionCounter">1 / 12</span>
+                    </div>
+                    <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700">
+                        <div id="progressBar" class="bg-gradient-to-r from-sky-400 to-emerald-400 h-full transition-all duration-300" style="width: 8%"></div>
+                    </div>
+                </div>
+
+                <!-- Pontuação e Combo -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div id="comboBadge" class="hidden bg-amber-500/20 border border-amber-400/50 text-amber-300 px-2.5 py-1 rounded-xl text-xs sm:text-sm font-extrabold animate-bounce">
+                        🔥 x<span id="comboValue">2</span>
+                    </div>
+                    <div class="bg-slate-900 px-3 py-1 rounded-xl border border-slate-700 flex items-center gap-1.5">
+                        <span class="text-amber-400 text-sm">⭐</span>
+                        <span id="scoreDisplay" class="font-display font-bold text-lg sm:text-xl text-white">0</span>
+                    </div>
+                    <button onclick="returnToMenu()" class="text-slate-400 hover:text-white text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-lg hover:bg-slate-700 transition">
+                        Sair
+                    </button>
+                </div>
+            </div>
+
+            <!-- Painel da Pergunta Atual -->
+            <div class="bg-gradient-to-r from-slate-800 via-slate-800/95 to-slate-800 border-2 border-sky-500/40 rounded-2xl p-4 sm:p-5 text-center shadow-xl relative overflow-hidden">
+                <div class="flex items-center justify-center gap-2 mb-1">
+                    <span id="modeBadge" class="inline-block text-[11px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300 px-3 py-0.5 rounded-full">
+                        Modo Exploração
+                    </span>
+                    <span id="mobileQuestionCounter" class="lg:hidden text-[11px] font-bold bg-slate-700 text-slate-300 px-2.5 py-0.5 rounded-full">
+                        1/12
+                    </span>
+                </div>
+                <h2 id="questionText" class="text-lg sm:text-2xl md:text-3xl font-bold text-white leading-snug">
+                    Onde fica a América do Sul?
+                </h2>
+                <p id="questionSubtext" class="text-xs sm:text-sm text-slate-400 mt-1">
+                    Clique na região correspondente no mapa-múndi abaixo
+                </p>
+            </div>
+
+            <!-- Contêiner do Mapa-Múndi Interativo (SVG) -->
+            <div class="relative w-full ocean-bg rounded-3xl border-2 border-slate-700/90 shadow-2xl overflow-hidden">
+                <!-- Linhas imaginárias decorativas -->
+                <div class="absolute inset-x-0 top-[53%] border-t border-dashed border-sky-400/25 pointer-events-none flex justify-end pr-3">
+                    <span class="text-[10px] text-sky-300/40 font-mono -mt-4">Linha do Equador (0°)</span>
+                </div>
+
+                <!-- Tooltip flutuante ao passar o mouse -->
+                <div id="mapTooltip" class="hidden pointer-events-none absolute z-20 bg-slate-900/95 text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-600 shadow-lg">
+                    Continente
+                </div>
+
+                <!-- Feedback rápido flutuante de erro -->
+                <div id="wrongToast" class="hidden pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-red-600/95 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-full shadow-xl border border-red-300">
+                    ❌ Ops! Tente novamente!
+                </div>
+
+                <!-- SVG do Mapa-Múndi Estilizado -->
+                <svg id="worldMapSvg" viewBox="0 0 1000 520" class="w-full h-auto max-h-[55vh] block mx-auto" role="img" aria-label="Mapa-múndi interativo dos continentes">
+                    <defs>
+                        <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+                            <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000000" flood-opacity="0.45"/>
+                        </filter>
+                    </defs>
+
+                    <!-- 1. AMÉRICA DO NORTE -->
+                    <g id="region-america-norte" class="continent-group" data-region="america-norte" onclick="handleRegionClick('america-norte')" filter="url(#dropShadow)">
+                        <!-- Alasca, Canadá e EUA -->
+                        <path d="M 65,95 L 115,72 L 185,68 L 245,78 L 275,112 L 250,148 L 222,175 L 185,205 L 155,212 L 122,178 L 105,135 L 70,122 Z" fill="#f97316" stroke="#ffedd5" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Groenlândia (pertence geograficamente à América do Norte) -->
+                        <path d="M 288,35 L 355,28 L 372,62 L 332,96 L 296,82 Z" fill="#fb923c" stroke="#ffedd5" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Ilhas Árticas -->
+                        <path d="M 195,42 L 245,38 L 258,58 L 210,62 Z" fill="#fb923c" stroke="#ffedd5" stroke-width="1.5" stroke-linejoin="round"/>
+                    </g>
+
+                    <!-- 2. AMÉRICA CENTRAL & CARIBE -->
+                    <g id="region-america-central" class="continent-group" data-region="america-central" onclick="handleRegionClick('america-central')" filter="url(#dropShadow)">
+                        <!-- Istmo Centro-Americano -->
+                        <path d="M 155,214 L 185,207 L 205,235 L 232,262 L 224,272 L 194,252 L 168,232 Z" fill="#eab308" stroke="#fef9c3" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Ilhas do Caribe (Cuba, Hispaniola, etc.) -->
+                        <path d="M 218,215 L 255,218 L 252,229 L 216,225 Z" fill="#facc15" stroke="#fef9c3" stroke-width="1.5" stroke-linejoin="round"/>
+                        <circle cx="268" cy="230" r="6" fill="#facc15" stroke="#fef9c3" stroke-width="1.5"/>
+                    </g>
+
+                    <!-- 3. AMÉRICA DO SUL -->
+                    <g id="region-america-sul" class="continent-group" data-region="america-sul" onclick="handleRegionClick('america-sul')" filter="url(#dropShadow)">
+                        <path d="M 234,268 L 278,266 L 325,295 L 335,335 L 302,385 L 272,438 L 254,445 L 246,395 L 236,342 L 222,302 Z" fill="#22c55e" stroke="#dcfce7" stroke-width="2" stroke-linejoin="round"/>
+                    </g>
+
+                    <!-- 4. EUROPA -->
+                    <g id="region-europa" class="continent-group" data-region="europa" onclick="handleRegionClick('europa')" filter="url(#dropShadow)">
+                        <!-- Europa Continental -->
+                        <path d="M 432,162 L 452,132 L 485,118 L 535,108 L 555,142 L 548,175 L 515,184 L 492,192 L 468,182 L 436,184 Z" fill="#3b82f6" stroke="#dbeafe" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Península Escandinava -->
+                        <path d="M 475,112 L 498,68 L 532,64 L 538,96 L 502,112 Z" fill="#60a5fa" stroke="#dbeafe" stroke-width="1.8" stroke-linejoin="round"/>
+                        <!-- Ilhas Britânicas -->
+                        <path d="M 432,126 L 448,120 L 452,142 L 434,144 Z" fill="#60a5fa" stroke="#dbeafe" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Islândia -->
+                        <path d="M 392,82 L 416,78 L 418,92 L 394,94 Z" fill="#60a5fa" stroke="#dbeafe" stroke-width="1.5" stroke-linejoin="round"/>
+                    </g>
+
+                    <!-- 5. ÁFRICA -->
+                    <g id="region-africa" class="continent-group" data-region="africa" onclick="handleRegionClick('africa')" filter="url(#dropShadow)">
+                        <!-- Continente Africano -->
+                        <path d="M 435,204 L 495,198 L 542,212 L 575,252 L 552,305 L 535,365 L 505,392 L 482,355 L 474,302 L 432,282 L 418,242 Z" fill="#a855f7" stroke="#f3e8ff" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Madagascar -->
+                        <path d="M 568,332 L 582,328 L 580,364 L 565,366 Z" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.5" stroke-linejoin="round"/>
+                    </g>
+
+                    <!-- 6. ÁSIA -->
+                    <g id="region-asia" class="continent-group" data-region="asia" onclick="handleRegionClick('asia')" filter="url(#dropShadow)">
+                        <!-- Massa Continental Asiática (Sibéria, Oriente Médio, Índia, China, Sudeste) -->
+                        <path d="M 552,105 L 645,78 L 765,75 L 875,92 L 892,125 L 835,165 L 812,215 L 775,245 L 745,268 L 722,235 L 685,262 L 662,222 L 615,215 L 582,235 L 552,202 L 550,155 Z" fill="#ef4444" stroke="#fee2e2" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Arquipélago do Japão -->
+                        <path d="M 845,168 L 862,155 L 866,185 L 848,195 Z" fill="#f87171" stroke="#fee2e2" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Arquipélago da Indonésia e Filipinas -->
+                        <path d="M 745,278 L 795,276 L 815,292 L 752,295 Z" fill="#f87171" stroke="#fee2e2" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M 805,232 L 820,232 L 822,258 L 806,256 Z" fill="#f87171" stroke="#fee2e2" stroke-width="1.5" stroke-linejoin="round"/>
+                    </g>
+
+                    <!-- 7. OCEANIA -->
+                    <g id="region-oceania" class="continent-group" data-region="oceania" onclick="handleRegionClick('oceania')" filter="url(#dropShadow)">
+                        <!-- Austrália -->
+                        <path d="M 768,328 L 835,318 L 872,352 L 858,396 L 795,398 L 762,368 Z" fill="#06b6d4" stroke="#cffafe" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Papua Nova Guiné -->
+                        <path d="M 832,286 L 872,292 L 870,306 L 830,300 Z" fill="#22d3ee" stroke="#cffafe" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Nova Zelândia -->
+                        <path d="M 895,402 L 914,394 L 918,415 L 892,428 Z" fill="#22d3ee" stroke="#cffafe" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Ilhas do Pacífico -->
+                        <circle cx="915" cy="335" r="5" fill="#22d3ee" stroke="#cffafe" stroke-width="1.2"/>
+                        <circle cx="935" cy="352" r="4" fill="#22d3ee" stroke="#cffafe" stroke-width="1.2"/>
+                    </g>
+
+                    <!-- 8. ANTÁRTIDA -->
+                    <g id="region-antartida" class="continent-group" data-region="antartida" onclick="handleRegionClick('antartida')" filter="url(#dropShadow)">
+                        <path d="M 160,482 L 265,468 L 385,474 L 515,466 L 645,474 L 775,468 L 865,482 L 845,508 L 185,508 Z" fill="#e2e8f0" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- Botões de Acesso Rápido (Excelente para celular/toque preciso) -->
+            <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-3">
+                <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400 text-center mb-2">
+                    Toque no mapa acima ou selecione diretamente abaixo:
+                </p>
+                <div id="quickButtonsContainer" class="flex flex-wrap justify-center gap-2">
+                    <!-- Preenchido dinamicamente pelo JS -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 3. TELA DE FIM DE JOGO (VITÓRIA / GAME OVER) -->
+        <section id="gameOverScreen" class="hidden w-full max-w-lg text-center my-auto">
+            <div class="bg-slate-800/90 backdrop-blur-md border border-slate-700 p-6 sm:p-8 rounded-3xl shadow-2xl space-y-6">
+                <div id="endEmoji" class="text-6xl sm:text-7xl animate-bounce">🏆</div>
+                
+                <div>
+                    <p id="endSubtitle" class="text-xs sm:text-sm font-bold uppercase tracking-widest text-sky-400">Expedição Concluída!</p>
+                    <h2 id="endTitle" class="text-3xl sm:text-4xl font-bold text-white mt-1">Mestre da Geografia</h2>
+                    <div id="newRecordBanner" class="hidden mt-2 inline-block bg-amber-500/20 border border-amber-400 text-amber-300 px-3 py-1 rounded-full text-xs font-extrabold animate-pulse">
+                        🎉 NOVO RECORDE PESSOAL! 🎉
+                    </div>
+                </div>
+
+                <!-- Resumo de Estatísticas -->
+                <div class="grid grid-cols-3 gap-3 bg-slate-900/80 p-4 rounded-2xl border border-slate-700">
+                    <div>
+                        <p class="text-xs text-slate-400 font-bold">Pontuação</p>
+                        <p id="finalScore" class="text-2xl sm:text-3xl font-display font-bold text-amber-400">0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-bold">Acertos</p>
+                        <p id="finalAccuracy" class="text-2xl sm:text-3xl font-display font-bold text-emerald-400">0/12</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-bold">Maior Combo</p>
+                        <p id="finalMaxCombo" class="text-2xl sm:text-3xl font-display font-bold text-sky-400">0x</p>
+                    </div>
+                </div>
+
+                <p id="endMessage" class="text-sm text-slate-300">
+                    Você explorou todos os cantos do planeta e mostrou grande domínio geográfico!
+                </p>
+
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button onclick="restartCurrentGame()" class="btn-game flex-1 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold py-3.5 px-6 rounded-2xl">
+                        🔄 Jogar Novamente
+                    </button>
+                    <button onclick="returnToMenu()" class="btn-game flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3.5 px-6 rounded-2xl border border-slate-500">
+                        🏠 Menu Principal
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL DE CURIOSIDADE GEOGRÁFICA (APÓS CADA ACERTO) -->
+    <div id="factModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border-2 border-emerald-400/60 max-w-md w-full rounded-3xl p-6 shadow-2xl text-center space-y-4 transform transition-all">
+            <div class="inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-300 px-4 py-1 rounded-full text-sm font-extrabold">
+                <span>✅ Resposta Correta!</span>
+                <span>+<span id="pointsEarnedText">100</span> pts</span>
+            </div>
+
+            <h3 id="factContinentTitle" class="text-2xl sm:text-3xl font-bold text-white">
+                América do Sul
+            </h3>
+
+            <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4 text-left">
+                <p class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1 flex items-center gap-1.5">
+                    <span>💡</span> Você Sabia?
+                </p>
+                <p id="factText" class="text-sm sm:text-base text-slate-200 leading-relaxed">
+                    A América do Sul abriga a maior floresta tropical do mundo (Amazônia) e a cordilheira continental mais extensa da Terra (Cordilheira dos Andes).
+                </p>
+            </div>
+
+            <button onclick="nextQuestion()" class="btn-game w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-base py-3.5 rounded-2xl shadow-lg">
+                Próximo Desafio ➡️
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL EDUCATIVO SOBRE DIVISÃO DOS CONTINENTES -->
+    <div id="infoModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-600 max-w-lg w-full rounded-3xl p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                    <span>📚</span> Quantos continentes existem?
+                </h3>
+                <button onclick="toggleInfoModal(false)" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+
+            <div class="space-y-3 text-sm text-slate-300 leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
+                <p>
+                    Dependendo do critério geográfico, histórico ou cultural adotado em cada país, a divisão dos continentes pode variar:
+                </p>
+                <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-700">
+                    <p class="font-bold text-sky-300 mb-1">🌎 Modelo Clássico (6 Continentes)</p>
+                    <p class="text-xs text-slate-400">
+                        Muito ensinado no Brasil e na América Latina: considera a <strong>América</strong> como um único grande continente, somado a <strong>Europa, Ásia, África, Oceania e Antártida</strong>.
+                    </p>
+                </div>
+                <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-700">
+                    <p class="font-bold text-emerald-300 mb-1">🗺️ Divisão Regional Detalhada (8 Regiões)</p>
+                    <p class="text-xs text-slate-400">
+                        Para facilitar o estudo geográfico e político, divide-se o continente americano em três partes distintas: <strong>América do Norte, América Central e América do Sul</strong>.
+                    </p>
+                </div>
+                <p class="text-xs text-slate-400 italic">
+                    Você pode alternar livremente entre os dois modelos na tela inicial do GeoMestre!
+                </p>
+            </div>
+
+            <button onclick="toggleInfoModal(false)" class="btn-game w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl">
+                Entendi!
+            </button>
+        </div>
+    </div>
+
+    <!-- RODAPÉ -->
+    <footer class="text-center py-2.5 text-xs text-slate-500">
+        GeoMestre • Aprenda Geografia Explorando o Mundo
+    </footer>
+
+    <script>
+        /* ==========================================================================
+           SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO API)
+           ========================================================================== */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type, duration, volume = 0.15, delay = 0) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) {
+                // Ignora bloqueios de áudio antes de interação
+            }
+        }
+
+        function playSoundClick() {
+            playTone(520, 'sine', 0.08, 0.1, 0);
+        }
+
+        function playSoundSuccess() {
+            playTone(523.25, 'triangle', 0.15, 0.18, 0);     // Dó
+            playTone(659.25, 'triangle', 0.15, 0.18, 0.09);  // Mi
+            playTone(783.99, 'triangle', 0.28, 0.2, 0.18);   // Sol
+        }
+
+        function playSoundError() {
+            playTone(220, 'sawtooth', 0.18, 0.14, 0);
+            playTone(175, 'sawtooth', 0.25, 0.14, 0.12);
+        }
+
+        function playSoundGameOver(isVictory) {
+            if (isVictory) {
+                playTone(523.25, 'triangle', 0.15, 0.2, 0);
+                playTone(659.25, 'triangle', 0.15, 0.2, 0.12);
+                playTone(783.99, 'triangle', 0.15, 0.2, 0.24);
+                playTone(1046.50, 'triangle', 0.4, 0.22, 0.36);
+            } else {
+                playTone(330, 'sine', 0.2, 0.15, 0);
+                playTone(293.66, 'sine', 0.2, 0.15, 0.18);
+                playTone(261.63, 'sine', 0.4, 0.15, 0.36);
+            }
+        }
+
+        function playSoundTick(urgent = false) {
+            playTone(urgent ? 880 : 660, 'sine', 0.05, urgent ? 0.12 : 0.05, 0);
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('soundToggleBtn');
+            if (btn) {
+                btn.textContent = soundEnabled ? '🔊' : '🔇';
+                btn.classList.toggle('text-amber-300', soundEnabled);
+                btn.classList.toggle('text-slate-500', !soundEnabled);
+            }
+            if (soundEnabled) playSoundClick();
+        }
+
+        /* ==========================================================================
+           DADOS DOS CONTINENTES E REGIÕES
+           ========================================================================== */
+        const REGIONS_DATA = {
+            'america-norte': {
+                name: 'América do Norte',
+                facts: [
+                    'A América do Norte abriga o maior sistema de lagos de água doce do mundo em área: os Grandes Lagos.',
+                    'A Groenlândia, a maior ilha não-continental da Terra, faz parte geograficamente da América do Norte.',
+                    'A América do Norte estende-se desde o Ártico gelado no Canadá até as regiões tropicais do sul do México.'
+                ]
+            },
+            'america-central': {
+                name: 'América Central',
+                facts: [
+                    'A América Central funciona como uma ponte terrestre estreita que conecta as Américas do Norte e do Sul.',
+                    'Apesar de representar menos de 1% da superfície terrestre, a América Central concentra cerca de 7% da biodiversidade mundial.',
+                    'O Canal do Panamá corta o istmo centro-americano e permite que navios cruzem entre os oceanos Atlântico e Pacífico.'
+                ]
+            },
+            'america-sul': {
+                name: 'América do Sul',
+                facts: [
+                    'A América do Sul abriga a Floresta Amazônica, a maior floresta tropical do mundo, e o Rio Amazonas.',
+                    'A Cordilheira dos Andes, na América do Sul, é a cadeia montanhosa continental mais longa do planeta (cerca de 7.000 km).',
+                    'O Deserto do Atacama, no Chile, é o deserto não-polar mais árido do mundo.'
+                ]
+            },
+            'europa': {
+                name: 'Europa',
+                facts: [
+                    'A Europa é o segundo menor continente em área territorial, mas possui uma das maiores densidades populacionais do mundo.',
+                    'A Europa abrange o menor país do mundo em área e população: o Vaticano.',
+                    'A península Escandinava e o litoral europeu recortado dão à Europa uma das maiores extensões costeiras do planeta.'
+                ]
+            },
+            'africa': {
+                name: 'África',
+                facts: [
+                    'A África é o único continente que se estende por todos os quatro hemisférios: Norte, Sul, Leste e Oeste.',
+                    'O Deserto do Saara, no norte da África, é o maior deserto quente do mundo, quase do tamanho do Brasil.',
+                    'A África possui 54 países reconhecidos, sendo o continente com o maior número de nações independentes.'
+                ]
+            },
+            'asia': {
+                name: 'Ásia',
+                facts: [
+                    'A Ásia é o maior e mais populoso continente da Terra, abrigando cerca de 60% de toda a população mundial.',
+                    'Todos os 14 picos do planeta com mais de 8.000 metros de altitude (incluindo o Monte Everest) ficam na Ásia.',
+                    'A Ásia faz fronteira terrestre com a Europa e é conectada à África pelo Istmo de Suez.'
+                ]
+            },
+            'oceania': {
+                name: 'Oceania',
+                facts: [
+                    'A Oceania é o menor continente em massa terrestre, composto pela Austrália, Nova Zelândia, Papua-Nova Guiné e milhares de ilhas do Pacífico.',
+                    'A Grande Barreira de Coral, na costa da Austrália, é a maior estrutura viva do planeta, visível até do espaço.',
+                    'Devido ao isolamento geográfico, a Oceania possui fauna única, incluindo marsupiais como cangurus, coalas e wombats.'
+                ]
+            },
+            'antartida': {
+                name: 'Antártida',
+                facts: [
+                    'A Antártida é o continente mais frio, seco e ventoso da Terra, contendo cerca de 70% de toda a água doce do planeta congelada.',
+                    'Pelo Tratado da Antártida, o continente não pertence a nenhum país e é reservado exclusivamente para a paz e a pesquisa científica.',
+                    'Não existem habitantes permanentes na Antártida — apenas cientistas e pesquisadores que se revezam em estações ao longo do ano.'
+                ]
+            }
+        };
+
+        // Banco Expandido com ~65 Perguntas Únicas por Nível (195 no total entre Quiz Geral e Desafio dos Países)
+        const QUIZ_BANK = [
+            // ================= NÍVEL FÁCIL (40 perguntas no Quiz Geral) =================
+            { difficulty: 'easy', target: 'america-sul', prompt: 'Em qual continente fica o Brasil e a Floresta Amazônica?', hint: 'O maior país da América Latina.', fact: 'O Brasil ocupa quase metade de toda a área territorial da América do Sul e faz fronteira com quase todos os países vizinhos (exceto Chile e Equador).' },
+            { difficulty: 'easy', target: 'america-sul', prompt: 'Onde fica a Argentina, famosa pelo tango e pela Patagônia?', hint: 'País vizinho ao sul do Brasil.', fact: 'A Argentina abriga o Monte Aconcágua (6.961 m), o pico mais alto de todo o hemisfério ocidental.' },
+            { difficulty: 'easy', target: 'america-norte', prompt: 'Em qual região ficam Estados Unidos, Canadá e México?', hint: 'Hemisfério Norte, entre o Pacífico e o Atlântico.', fact: 'O México faz parte geograficamente da América do Norte, apesar de compartilhar laços culturais com a América Latina.' },
+            { difficulty: 'easy', target: 'america-norte', prompt: 'Onde fica a Estátua da Liberdade e o Grand Canyon?', hint: 'Nos Estados Unidos.', fact: 'A Estátua da Liberdade foi um presente da França para os Estados Unidos em 1886.' },
+            { difficulty: 'easy', target: 'america-central', prompt: 'Em qual região fica o Canal do Panamá, que liga dois oceanos?', hint: 'Estreita faixa de terra entre as Américas do Norte e do Sul.', fact: 'Cerca de 14 mil navios atravessam o Canal do Panamá todos os anos usando um sistema de eclusas.' },
+            { difficulty: 'easy', target: 'america-central', prompt: 'Onde fica Cuba, a maior ilha do Mar do Caribe?', hint: 'Região insular tropical entre o Norte e o Sul das Américas.', fact: 'O arquipélago cubano é formado por mais de 4.000 ilhas e ilhotas no Mar do Caribe.' },
+            { difficulty: 'easy', target: 'europa', prompt: 'Em qual continente ficam França, Itália, Espanha e Alemanha?', hint: 'Conhecido como o "Velho Continente".', fact: 'A União Europeia possui uma moeda única, o Euro, adotada por 20 países do continente.' },
+            { difficulty: 'easy', target: 'europa', prompt: 'Onde ficam a Torre Eiffel e o Coliseu de Roma?', hint: 'Monumentos históricos europeus.', fact: 'O Coliseu de Roma podia abrigar mais de 50 mil espectadores na Antiguidade.' },
+            { difficulty: 'easy', target: 'europa', prompt: 'Em qual continente fica o Reino Unido (Inglaterra, Escócia, País de Gales e Irlanda do Norte)?', hint: 'Ilhas a noroeste da França.', fact: 'O Big Ben é, na verdade, o apelido do grande sino dentro da torre do relógio do Parlamento britânico em Londres.' },
+            { difficulty: 'easy', target: 'africa', prompt: 'Em qual continente fica o Egito e as Pirâmides de Gizé?', hint: 'Norte deste continente, banhado pelo Rio Nilo.', fact: 'A Grande Pirâmide de Quéops foi a estrutura mais alta construída pelo homem por mais de 3.800 anos.' },
+            { difficulty: 'easy', target: 'africa', prompt: 'Qual continente abriga o imenso Deserto do Saara?', hint: 'O maior deserto quente do planeta.', fact: 'O Deserto do Saara tem cerca de 9 milhões de km² e se estende por 11 países africanos.' },
+            { difficulty: 'easy', target: 'africa', prompt: 'Onde fica a África do Sul, país famoso pelos safáris e por Nelson Mandela?', hint: 'Extremo sul do continente africano.', fact: 'A África do Sul é o único país do mundo com três capitais oficiais: Pretória, Cidade do Cabo e Bloemfontein.' },
+            { difficulty: 'easy', target: 'asia', prompt: 'Em qual continente ficam China, Japão e Índia?', hint: 'O continente mais populoso do mundo.', fact: 'Juntas, Índia e China concentram mais de um terço de toda a população humana do planeta.' },
+            { difficulty: 'easy', target: 'asia', prompt: 'Onde fica o Monte Everest, a montanha mais alta do mundo?', hint: 'Na cordilheira do Himalaia.', fact: 'O Monte Everest cresce cerca de 4 milímetros por ano devido ao choque das placas tectônicas.' },
+            { difficulty: 'easy', target: 'asia', prompt: 'Em qual continente fica a Grande Muralha da China?', hint: 'Maior continente em extensão territorial.', fact: 'Ao contrário do mito popular, a Grande Muralha da China não é visível a olho nu da Lua.' },
+            { difficulty: 'easy', target: 'oceania', prompt: 'Em qual continente fica a Austrália e a Nova Zelândia?', hint: 'Continente insular no Hemisfério Sul.', fact: 'A Austrália é tão grande que ocupa cerca de 86% de toda a área terrestre da Oceania.' },
+            { difficulty: 'easy', target: 'oceania', prompt: 'Onde fica a Grande Barreira de Coral, o maior recife de corais do mundo?', hint: 'Na costa nordeste da Austrália.', fact: 'A Grande Barreira de Coral abriga mais de 1.500 espécies de peixes e 400 tipos de corais.' },
+            { difficulty: 'easy', target: 'antartida', prompt: 'Qual continente é coberto quase totalmente por gelo e não possui países?', hint: 'Fica no Polo Sul da Terra.', fact: 'Durante o verão antártico, o sol não se põe por meses; no inverno, ocorre a noite polar contínua.' },
+            { difficulty: 'easy', target: 'antartida', prompt: 'Qual continente é o habitat natural dos pinguins-imperadores?', hint: 'O continente mais frio da Terra.', fact: 'Não existem ursos polares na Antártida — eles vivem apenas no Ártico (Hemisfério Norte)!' },
+            { difficulty: 'easy', target: 'america-sul', prompt: 'Onde ficam as ruínas incas de Machu Picchu?', hint: 'No Peru, em meio à Cordilheira dos Andes.', fact: 'Machu Picchu foi construída no século XV a mais de 2.400 metros de altitude sem uso de argamassa.' },
+            { difficulty: 'easy', target: 'america-sul', prompt: 'Em qual continente ficam as Cataratas do Iguaçu, na fronteira entre Brasil e Argentina?', hint: 'Conjunto com mais de 270 quedas d’água.', fact: 'As Cataratas do Iguaçu foram eleitas uma das Sete Maravilhas Naturais do Mundo.' },
+            { difficulty: 'easy', target: 'america-sul', prompt: 'Onde fica o Cristo Redentor e a cidade do Rio de Janeiro?', hint: 'No sudeste do Brasil.', fact: 'O Cristo Redentor tem 38 metros de altura (contando o pedestal) e fica no topo do Morro do Corcovado.' },
+            { difficulty: 'easy', target: 'america-norte', prompt: 'Onde ficam as Cataratas do Niágara, na fronteira entre EUA e Canadá?', hint: 'Entre os lagos Erie e Ontário.', fact: 'Cerca de 168 mil metros cúbicos de água despencam pelas Cataratas do Niágara a cada minuto.' },
+            { difficulty: 'easy', target: 'america-norte', prompt: 'Em qual região fica Hollywood e o estado da Califórnia?', hint: 'Na costa oeste dos Estados Unidos.', fact: 'A Califórnia abrigaria uma das cinco maiores economias do mundo se fosse um país independente.' },
+            { difficulty: 'easy', target: 'america-central', prompt: 'Em qual região fica a República Dominicana e o Haiti (Ilha de Hispaniola)?', hint: 'No Caribe, a leste de Cuba.', fact: 'Hispaniola é a única ilha do Caribe dividida entre dois países soberanos.' },
+            { difficulty: 'easy', target: 'america-central', prompt: 'Onde fica o arquipélago das Bahamas, famoso por suas águas azul-turquesa?', hint: 'No Oceano Atlântico, ao norte de Cuba.', fact: 'As Bahamas são compostas por cerca de 700 ilhas e mais de 2.000 ilhotas de coral.' },
+            { difficulty: 'easy', target: 'europa', prompt: 'Onde fica Portugal, país onde nasceu a língua portuguesa?', hint: 'Na Península Ibérica, vizinho à Espanha.', fact: 'Portugal é o país mais ocidental da Europa continental e possui algumas das ondas gigantes mais famosas do surfe em Nazaré.' },
+            { difficulty: 'easy', target: 'europa', prompt: 'Em qual continente ficam os Alpes Suíços, famosos pelo chocolate e estações de esqui?', hint: 'Cadeia montanhosa no centro da Europa.', fact: 'A Suíça tem quatro idiomas oficiais: alemão, francês, italiano e romanche.' },
+            { difficulty: 'easy', target: 'europa', prompt: 'Onde fica a cidade de Veneza, famosa por seus canais e gôndolas?', hint: 'No nordeste da Itália.', fact: 'Veneza foi construída sobre mais de 100 pequenas ilhas interligadas por mais de 400 pontes.' },
+            { difficulty: 'easy', target: 'africa', prompt: 'Qual continente é famoso pelas savanas onde vivem leões, girafas, zebras e elefantes?', hint: 'Região do Serengeti, no leste deste continente.', fact: 'A Grande Migração no Serengeti envolve mais de 1,5 milhão de gnus e zebras todos os anos.' },
+            { difficulty: 'easy', target: 'africa', prompt: 'Em qual continente fica o Rio Nilo, um dos rios mais extensos do planeta?', hint: 'Corre de sul para norte até desaguar no Mar Mediterrâneo.', fact: 'O Rio Nilo tem cerca de 6.650 km de extensão e atravessa o deserto até o Egito.' },
+            { difficulty: 'easy', target: 'africa', prompt: 'Onde fica o Quênia, país famoso por seus corredores de maratona e safáris?', hint: 'Cortado pela linha do Equador, na costa do Oceano Índico.', fact: 'O Quênia abriga o Parque Nacional Maasai Mara, um dos destinos de vida selvagem mais famosos do mundo.' },
+            { difficulty: 'easy', target: 'asia', prompt: 'Onde fica a cidade de Tóquio, a região metropolitana mais populosa do mundo?', hint: 'Capital do Japão.', fact: 'A Grande Tóquio abriga mais de 37 milhões de habitantes, superando a população de muitos países.' },
+            { difficulty: 'easy', target: 'asia', prompt: 'Em qual continente fica a Tailândia, famosa por suas praias e templos dourados?', hint: 'No Sudeste Asiático.', fact: 'A Tailândia é o único país do Sudeste Asiático que nunca foi colonizado por uma potência europeia.' },
+            { difficulty: 'easy', target: 'asia', prompt: 'Onde fica Dubai e o Burj Khalifa, o prédio mais alto do mundo (828 m)?', hint: 'Nos Emirados Árabes Unidos, Oriente Médio.', fact: 'O topo do Burj Khalifa é tão alto que o pôr do sol lá em cima acontece minutos depois do nível do chão.' },
+            { difficulty: 'easy', target: 'oceania', prompt: 'Onde fica a Ópera de Sydney, com seu telhado em formato de velas brancas?', hint: 'Na maior cidade da Austrália.', fact: 'O telhado da Ópera de Sydney é coberto por mais de 1 milhão de azulejos suecos autolimpantes.' },
+            { difficulty: 'easy', target: 'oceania', prompt: 'Em qual continente foram filmados os cenários da Terra Média de "O Senhor dos Anéis"?', hint: 'Na Nova Zelândia.', fact: 'Na Nova Zelândia existem muito mais ovelhas do que habitantes humanos!' },
+            { difficulty: 'easy', target: 'antartida', prompt: 'Qual continente contém cerca de 70% de toda a água doce da Terra em forma de gelo?', hint: 'Continente gelado no extremo sul.', fact: 'Se todo o gelo da Antártida derretesse, o nível global dos oceanos subiria quase 60 metros.' },
+            { difficulty: 'easy', target: 'america-sul', prompt: 'Onde fica a Cordilheira dos Andes, a maior cadeia montanhosa das Américas?', hint: 'Estende-se por 7 países sul-americanos, da Venezuela ao Chile.', fact: 'O nome "Andes" provavelmente vem da palavra quíchua "anti", que significa "crista elevada".' },
+            { difficulty: 'easy', target: 'europa', prompt: 'Em qual continente fica a Torre de Pisa, famosa por sua inclinação?', hint: 'Na região da Toscana, Itália.', fact: 'A Torre de Pisa começou a inclinar ainda durante sua construção no século XII devido ao solo macio.' },
+
+            // ================= NÍVEL MÉDIO (40 perguntas no Quiz Geral) =================
+            { difficulty: 'medium', target: 'america-sul', prompt: 'Onde fica o Deserto do Atacama, o deserto não-polar mais seco do mundo?', hint: 'No norte do Chile, entre os Andes e o Pacífico.', fact: 'Em algumas estações meteorológicas do Atacama, nunca houve registro de chuva na história recente.' },
+            { difficulty: 'medium', target: 'america-sul', prompt: 'Em qual continente fica o Salto Ángel (Venezuela), a cachoeira mais alta do mundo?', hint: 'Queda d’água com 979 metros de altura.', fact: 'O Salto Ángel é tão alto que grande parte da água evapora ou vira névoa antes de atingir o solo.' },
+            { difficulty: 'medium', target: 'america-sul', prompt: 'Qual continente possui a maior bacia hidrográfica do planeta?', hint: 'Bacia do Rio Amazonas.', fact: 'O Rio Amazonas despeja no Oceano Atlântico cerca de 20% de toda a água doce fluvial do mundo.' },
+            { difficulty: 'medium', target: 'america-norte', prompt: 'A qual região pertence a Groenlândia, a maior ilha do planeta?', hint: 'Geograficamente ligada à placa norte-americana.', fact: 'Cerca de 80% da superfície da Groenlândia é coberta por uma camada de gelo com até 3 km de espessura.' },
+            { difficulty: 'medium', target: 'america-norte', prompt: 'Onde ficam os Grandes Lagos (Superior, Michigan, Huron, Erie e Ontário)?', hint: 'Na fronteira entre Canadá e Estados Unidos.', fact: 'Os Grandes Lagos formam o maior sistema de água doce superficial do mundo em área.' },
+            { difficulty: 'medium', target: 'america-norte', prompt: 'Em qual região fica a Península de Yucatán e o sítio maia de Chichén Itzá?', hint: 'No sudeste do México.', fact: 'A cratera de Chicxulub, em Yucatán, marca o impacto do asteroide que extinguiu os dinossauros há 66 milhões de anos.' },
+            { difficulty: 'medium', target: 'america-central', prompt: 'Em qual região fica a Costa Rica, país que aboliu seu exército em 1948?', hint: 'Entre a Nicarágua e o Panamá.', fact: 'Apesar de ocupar apenas 0,03% da superfície terrestre, a Costa Rica abriga cerca de 5% da biodiversidade mundial.' },
+            { difficulty: 'medium', target: 'america-central', prompt: 'Onde fica a Guatemala, coração da antiga civilização Maia?', hint: 'Ao sul do México.', fact: 'A Guatemala possui mais de 30 vulcões, sendo vários deles ainda ativos.' },
+            { difficulty: 'medium', target: 'europa', prompt: 'Em qual continente fica a Islândia, terra de gêiseres, vulcões e auroras boreais?', hint: 'Ilha no Atlântico Norte próxima ao Círculo Polar Ártico.', fact: 'A Islândia fica exatamente sobre a junção das placas tectônicas Norte-Americana e Eurasiática.' },
+            { difficulty: 'medium', target: 'europa', prompt: 'Onde ficam os Fiordes da Noruega, vales esculpidos por antigas geleiras?', hint: 'Na Península Escandinava.', fact: 'O Sognefjord, na Noruega, tem mais de 200 km de extensão e chega a 1.300 metros de profundidade.' },
+            { difficulty: 'medium', target: 'europa', prompt: 'Qual continente é atravessado pelo Rio Danúbio, que passa por 10 países?', hint: 'Nasce na Alemanha e deságua no Mar Negro.', fact: 'O Danúbio é o único rio do mundo que passa por quatro capitais nacionais: Viena, Bratislava, Budapeste e Belgrado.' },
+            { difficulty: 'medium', target: 'europa', prompt: 'Onde fica o Vaticano, o menor Estado independente do mundo?', hint: 'Encravado dentro da cidade de Roma.', fact: 'O Vaticano possui sua própria estação de trem, correios, rádio e a Guarda Suíça como força de segurança.' },
+            { difficulty: 'medium', target: 'africa', prompt: 'Em qual continente fica o Monte Kilimanjaro, a montanha isolada mais alta do mundo?', hint: 'Localizado na Tanzânia, próximo à linha do Equador.', fact: 'Mesmo estando perto do Equador, o topo do Kilimanjaro (5.895 m) possui geleiras permanentes.' },
+            { difficulty: 'medium', target: 'africa', prompt: 'Onde fica a ilha de Madagascar, famosa por seus lêmures e baobás?', hint: 'No Oceano Índico, separada pelo Canal de Moçambique.', fact: 'Cerca de 90% da vida selvagem de Madagascar não existe em nenhum outro lugar do planeta.' },
+            { difficulty: 'medium', target: 'africa', prompt: 'Em qual continente fica o Lago Vitória, a maior reserva tropical de água doce do mundo?', hint: 'Nascente de um dos principais braços do Rio Nilo.', fact: 'O Lago Vitória é compartilhado por três países africanos: Tanzânia, Uganda e Quênia.' },
+            { difficulty: 'medium', target: 'asia', prompt: 'Onde fica o Taj Mahal, famoso mausoléu de mármore branco?', hint: 'Na cidade de Agra, na Índia.', fact: 'O Taj Mahal levou cerca de 20 anos para ser construído e muda sutilmente de tonalidade conforme a luz do dia.' },
+            { difficulty: 'medium', target: 'asia', prompt: 'Em qual continente fica o Mar Morto, o ponto terrestre mais baixo da Terra?', hint: 'Entre Israel, Palestina e Jordânia.', fact: 'A salinidade do Mar Morto é quase 10 vezes maior que a dos oceanos, permitindo que qualquer pessoa flutue sem esforço.' },
+            { difficulty: 'medium', target: 'asia', prompt: 'Onde fica o Monte Fuji e o arquipélago vulcânico do Japão?', hint: 'No extremo leste asiático, no Círculo de Fogo do Pacífico.', fact: 'O Japão é composto por mais de 14.000 ilhas, embora a população se concentre em quatro principais.' },
+            { difficulty: 'medium', target: 'oceania', prompt: 'Onde fica o Uluru (Ayers Rock), gigante monólito de arenito vermelho?', hint: 'No interior árido (Outback) da Austrália.', fact: 'O Uluru é um local sagrado para os povos indígenas Anangu e tem mais de 550 milhões de anos.' },
+            { difficulty: 'medium', target: 'oceania', prompt: 'Em qual continente fica a Polinésia Francesa, Fiji e Samoa?', hint: 'Arquipélagos espalhados pelo Oceano Pacífico.', fact: 'A Oceania é dividida em quatro grandes sub-regiões: Australásia, Melanésia, Micronésia e Polinésia.' },
+            { difficulty: 'medium', target: 'antartida', prompt: 'Onde fica a Estação Comandante Ferraz, base científica do Brasil?', hint: 'Na Ilha Rei George, no extremo sul do planeta.', fact: 'Pesquisadores brasileiros estudam clima, oceanografia e biodiversidade extrema na Antártida desde 1984.' },
+            { difficulty: 'medium', target: 'africa', prompt: 'Em qual continente fica Marrocos e a cidade imperial de Marrakech?', hint: 'Noroeste do continente, separado da Espanha pelo Estreito de Gibraltar.', fact: 'Apenas 14 km de mar separam o Marrocos (África) da Espanha (Europa) no Estreito de Gibraltar.' },
+            { difficulty: 'medium', target: 'america-sul', prompt: 'Onde fica o Lago Titicaca, o lago navegável mais alto do mundo (3.812 m)?', hint: 'Na fronteira entre Peru e Bolívia.', fact: 'No Lago Titicaca vivem os povos Uros, que constroem ilhas flutuantes artificiais feitas de junco totora.' },
+            { difficulty: 'medium', target: 'america-sul', prompt: 'Onde ficam as Ilhas Galápagos, que inspiraram a teoria da evolução de Charles Darwin?', hint: 'No Oceano Pacífico, pertencentes ao Equador.', fact: 'As tartarugas-gigantes de Galápagos podem viver mais de 150 anos.' },
+            { difficulty: 'medium', target: 'america-norte', prompt: 'Onde fica o Parque Nacional de Yellowstone, famoso pelo gêiser Old Faithful?', hint: 'Principalmente no estado de Wyoming, EUA.', fact: 'Yellowstone foi criado em 1872 e é considerado o primeiro parque nacional do mundo.' },
+            { difficulty: 'medium', target: 'america-norte', prompt: 'Em qual região fica a Baía de Hudson, um imenso mar interior gelado no inverno?', hint: 'No nordeste do Canadá.', fact: 'A Baía de Hudson é tão grande que possui uma área de mais de 1,2 milhão de quilômetros quadrados.' },
+            { difficulty: 'medium', target: 'america-central', prompt: 'Onde fica o Lago Nicarágua, o único lago de água doce do mundo com tubarões-touro?', hint: 'No maior país em área da América Central.', fact: 'Os tubarões-touro conseguem nadar do Mar do Caribe até o Lago Nicarágua subindo o Rio San Juan.' },
+            { difficulty: 'medium', target: 'america-central', prompt: 'Em qual região fica El Salvador, o menor e mais densamente povoado país continental das Américas?', hint: 'Na costa do Pacífico, vizinho a Guatemala e Honduras.', fact: 'El Salvador é conhecido como a "Terra dos Vulcões", com mais de 20 vulcões em seu pequeno território.' },
+            { difficulty: 'medium', target: 'europa', prompt: 'Onde fica o Monte Vesúvio, vulcão que soterrou a antiga cidade romana de Pompeia?', hint: 'Próximo à baía de Nápoles, na Itália.', fact: 'As cinzas vulcânicas preservaram ruas, casas e afrescos de Pompeia quase intactos desde 79 d.C.' },
+            { difficulty: 'medium', target: 'europa', prompt: 'Em qual continente fica o Rio Reno, uma das hidrovias comerciais mais importantes do mundo?', hint: 'Nasce nos Alpes Suíços e deságua nos Países Baixos.', fact: 'O vale do Rio Reno é famoso por seus castelos medievais e vinhedos nas encostas.' },
+            { difficulty: 'medium', target: 'africa', prompt: 'Onde ficam as Cataratas Vitória (Mosi-oa-Tunya), uma das maiores cortinas de água do mundo?', hint: 'No Rio Zambeze, entre Zâmbia e Zimbábue.', fact: 'O nome indígena Mosi-oa-Tunya significa "A Fumaça que Troveja", devido à névoa visível a 20 km de distância.' },
+            { difficulty: 'medium', target: 'africa', prompt: 'Em qual continente fica o Canal de Suez, que conecta o Mar Mediterrâneo ao Mar Vermelho?', hint: 'No Egito, separando a África da Ásia.', fact: 'Inaugurado em 1869, o Canal de Suez evita que navios precisem contornar todo o sul da África.' },
+            { difficulty: 'medium', target: 'asia', prompt: 'Onde fica Angkor Wat, o maior monumento religioso do mundo?', hint: 'No Camboja, Sudeste Asiático.', fact: 'Angkor Wat foi construído no século XII e aparece estampado na bandeira nacional do Camboja.' },
+            { difficulty: 'medium', target: 'asia', prompt: 'Em qual continente fica o Rio Ganges, considerado sagrado por milhões de pessoas?', hint: 'Nasce no Himalaia e atravessa o norte da Índia e Bangladesh.', fact: 'A bacia do Rio Ganges sustenta uma das regiões mais densamente povoadas de todo o planeta.' },
+            { difficulty: 'medium', target: 'asia', prompt: 'Onde fica Petra, a antiga cidade esculpida diretamente em penhascos de arenito rosa?', hint: 'No sul da Jordânia, Oriente Médio.', fact: 'Petra foi esculpida pelos nabateus há mais de 2.000 anos e possui um sofisticado sistema de canais de água.' },
+            { difficulty: 'medium', target: 'oceania', prompt: 'Em qual continente fica o Estreito de Bass, que separa a ilha da Tasmânia do continente australiano?', hint: 'No sudeste da Oceania.', fact: 'A Tasmânia é famosa pelo diabo-da-tasmânia e possui o ar mais limpo já registrado no mundo.' },
+            { difficulty: 'medium', target: 'oceania', prompt: 'Onde fica o Monte Cook (Aoraki), o pico mais alto dos Alpes do Sul?', hint: 'Na Ilha Sul da Nova Zelândia.', fact: 'Sir Edmund Hillary treinou nas geleiras do Monte Cook antes de escalar o Monte Everest em 1953.' },
+            { difficulty: 'medium', target: 'antartida', prompt: 'Onde fica o Mar de Weddell, famoso por ter algumas das águas mais transparentes do mundo?', hint: 'Na costa da Península Antártica.', fact: 'Foi no fundo do Mar de Weddell que os destroços do navio Endurance, de Ernest Shackleton, foram encontrados em 2022.' },
+            { difficulty: 'medium', target: 'europa', prompt: 'Em qual continente fica a Península Balcânica (Bálcãs)?', hint: 'No sudeste europeu, entre os mares Adriático e Negro.', fact: 'A região dos Bálcãs recebeu esse nome por causa da Cordilheira dos Bálcãs, que atravessa a Bulgária e a Sérvia.' },
+            { difficulty: 'medium', target: 'america-sul', prompt: 'Onde fica o Pantanal, a maior planície alagável tropical do planeta?', hint: 'Principalmente no Brasil (MT e MS), avançando pela Bolívia e Paraguai.', fact: 'O Pantanal é um dos melhores lugares das Américas para observar onças-pintadas na natureza.' },
+
+            // ================= NÍVEL DIFÍCIL / MESTRE DA GEOGRAFIA (40 perguntas no Quiz Geral) =================
+            { difficulty: 'hard', target: 'asia', prompt: 'Em qual continente fica o Butão, país que mede seu progresso pela "Felicidade Interna Bruta"?', hint: 'Pequeno reino encravado no leste do Himalaia.', fact: 'O Butão é o único país do mundo com balanço de carbono negativo: suas florestas absorvem mais CO₂ do que o país emite.' },
+            { difficulty: 'hard', target: 'america-sul', prompt: 'Onde fica o Suriname, o menor país independente da América do Sul?', hint: 'Antiga Guiana Holandesa, ao norte do Brasil.', fact: 'Mais de 90% do território do Suriname é coberto por floresta tropical intacta, a maior proporção do mundo.' },
+            { difficulty: 'hard', target: 'africa', prompt: 'Em qual continente fica o Djibuti, localizado no estratégico Estreito de Bab-el-Mandeb?', hint: 'No Chifre da África, na entrada do Mar Vermelho.', fact: 'O Lago Assal, no Djibuti, é o ponto mais baixo de toda a África (155 m abaixo do nível do mar) e um dos lagos mais salgados da Terra.' },
+            { difficulty: 'hard', target: 'asia', prompt: 'Onde fica o Quirguistão, país montanhoso atravessado pela cordilheira Tian Shan?', hint: 'Na Ásia Central, sem saída para o mar.', fact: 'O Lago Issyk-Kul, no Quirguistão, é o segundo maior lago alpino do mundo e nunca congela, apesar das montanhas nevadas ao redor.' },
+            { difficulty: 'hard', target: 'africa', prompt: 'Qual continente abriga o Lesoto, um "país-enclave" totalmente cercado por outro país?', hint: 'Rodeado inteiramente pela África do Sul.', fact: 'O Lesoto é o único Estado independente do mundo cujo território inteiro está acima de 1.000 metros de altitude.' },
+            { difficulty: 'hard', target: 'oceania', prompt: 'Em qual continente fica Vanuatu, arquipélago vulcânico no Pacífico Sul?', hint: 'Localizado na Melanésia, a leste da Austrália.', fact: 'Vanuatu tem a maior densidade linguística per capita do mundo: mais de 110 idiomas nativos para cerca de 320 mil habitantes.' },
+            { difficulty: 'hard', target: 'oceania', prompt: 'Onde fica Palau, nação insular famosa por seu santuário marinho de tubarões?', hint: 'Na Micronésia, a sudeste das Filipinas.', fact: 'Palau foi o primeiro país do mundo a criar um santuário nacional de tubarões e a exigir um compromisso ecológico no passaporte dos visitantes.' },
+            { difficulty: 'hard', target: 'europa', prompt: 'Em qual continente fica a Eslovênia, lar do Lago Bled e das cavernas de Postojna?', hint: 'Entre Itália, Áustria, Hungria e Croácia.', fact: 'A Eslovênia possui mais de 10.000 cavernas cársticas subterrâneas catalogadas em seu pequeno território.' },
+            { difficulty: 'hard', target: 'asia', prompt: 'Onde fica Timor-Leste, país de língua portuguesa no Sudeste Asiático?', hint: 'Ao norte da Austrália, na ilha de Timor.', fact: 'Timor-Leste é o único país soberano da Ásia que tem o português como um de seus idiomas oficiais.' },
+            { difficulty: 'hard', target: 'asia', prompt: 'Em qual continente fica o Deserto de Gobi, um deserto frio que cobre partes da Mongólia e China?', hint: 'Planalto asiático ao norte do Himalaia.', fact: 'No Deserto de Gobi foram descobertos os primeiros ovos fossilizados de dinossauros já encontrados pela ciência.' },
+            { difficulty: 'hard', target: 'america-central', prompt: 'Onde fica Belize, único país da América Central cujo idioma oficial é o inglês?', hint: 'Ao sul do México e a leste da Guatemala.', fact: 'Em Belize fica o Grande Buraco Azul, um gigantesco sumidouro marinho circular com mais de 300 metros de largura.' },
+            { difficulty: 'hard', target: 'america-norte', prompt: 'Em qual região fica o Estreito de Bering, que separa a Rússia do Alasca por apenas 82 km?', hint: 'Extremo noroeste da placa norte-americana.', fact: 'Durante a última Era Glacial, o Estreito de Bering formou uma ponte terrestre por onde os primeiros humanos migraram para as Américas.' },
+            { difficulty: 'hard', target: 'europa', prompt: 'Onde fica o Estreito de Bósforo, que divide Istambul entre dois continentes?', hint: 'Liga o Mar Negro ao Mar de Mármara (porta de entrada da Europa).', fact: 'Istambul é a única metrópole do mundo situada simultaneamente em dois continentes: Europa e Ásia.' },
+            { difficulty: 'hard', target: 'africa', prompt: 'Em qual continente fica o Delta do Okavango, um rio que deságua no meio de um deserto?', hint: 'Localizado em Botsuana, no Deserto do Kalahari.', fact: 'Ao contrário da maioria dos rios, o Okavango nunca chega ao mar — suas águas evaporam e alimentam um oásis gigante no deserto.' },
+            { difficulty: 'hard', target: 'america-sul', prompt: 'Onde fica o Cabo Horn, o extremo rochoso onde os oceanos Atlântico e Pacífico se encontram?', hint: 'No arquipélago da Terra do Fogo, sul do Chile.', fact: 'Antes da abertura do Canal do Panamá, contornar o Cabo Horn era uma das rotas marítimas mais perigosas do mundo.' },
+            { difficulty: 'hard', target: 'antartida', prompt: 'Onde fica o Monte Erebus, o vulcão ativo mais austral da Terra, com um lago de lava permanente?', hint: 'Na Ilha de Ross, próximo ao Polo Sul.', fact: 'O Monte Erebus expele cristais microscópicos de ouro metálico em seus gases vulcânicos!' },
+            { difficulty: 'hard', target: 'asia', prompt: 'Em qual continente fica o Lago Baikal, o lago mais profundo e antigo da Terra?', hint: 'Na Sibéria, sul da Rússia asiática.', fact: 'O Lago Baikal tem 1.642 metros de profundidade e contém sozinho cerca de 20% de toda a água doce líquida superficial do planeta.' },
+            { difficulty: 'hard', target: 'europa', prompt: 'Onde fica Liechtenstein, um microestado alpino duplamente encravado?', hint: 'Entre a Suíça e a Áustria.', fact: 'Liechtenstein é um dos únicos dois países do mundo (junto com o Uzbequistão) que não têm litoral e fazem fronteira apenas com outros países sem litoral.' },
+            { difficulty: 'hard', target: 'oceania', prompt: 'Onde fica o Ponto Nemo, o local oceânico mais distante de qualquer terra firme no planeta?', hint: 'No Pacífico Sul, entre a Nova Zelândia, Oceania e a América do Sul.', fact: 'Os seres humanos mais próximos do Ponto Nemo costumam ser os astronautas a bordo da Estação Espacial Internacional!' },
+            { difficulty: 'hard', target: 'america-central', prompt: 'Em qual região fica Dominica, conhecida como a "Ilha da Natureza" por seus rios e fontes termais?', hint: 'Nas Pequenas Antilhas, entre Guadalupe e Martinica.', fact: 'Dominica possui o Lago Fervente, a segunda maior fonte termal do mundo, aquecida por magma subterrâneo.' },
+            { difficulty: 'hard', target: 'america-norte', prompt: 'Onde fica o Vale da Morte (Death Valley), local onde foi registrada a maior temperatura do ar na Terra (56,7 °C)?', hint: 'No deserto de Mojave, Califórnia.', fact: 'O Vale da Morte também contém a Bacia de Badwater, o ponto mais baixo da América do Norte (86 m abaixo do nível do mar).' },
+            { difficulty: 'hard', target: 'africa', prompt: 'Em qual continente fica Eswatini (antiga Suazilândia), uma das últimas monarquias absolutas do mundo?', hint: 'Pequeno reino entre a África do Sul e Moçambique.', fact: 'Eswatini mudou oficialmente seu nome em 2018 para evitar confusão com a Suíça (Switzerland em inglês).' },
+            { difficulty: 'hard', target: 'asia', prompt: 'Onde fica o Estreito de Malaca, uma das rotas marítimas mais movimentadas do mundo?', hint: 'Entre a Península Malaia e a ilha de Sumatra.', fact: 'Cerca de um quarto de todo o comércio marítimo mundial passa pelo Estreito de Malaca todos os anos.' },
+            { difficulty: 'hard', target: 'asia', prompt: 'Em qual continente fica Socotra, a ilha famosa pelas árvores "Sangue-de-Dragão" em formato de guarda-chuva?', hint: 'No Mar Arábico, pertencente ao Iêmen.', fact: 'Mais de um terço das espécies de plantas da ilha de Socotra não são encontradas em nenhum outro lugar da Terra.' },
+            { difficulty: 'hard', target: 'europa', prompt: 'Onde fica o Arquipélago de Svalbard, onde fica o Cofre Global de Sementes?', hint: 'No Oceano Ártico, ao norte da Noruega continental.', fact: 'Em Svalbard existem mais ursos polares do que habitantes humanos, e o sol não se põe por quatro meses no verão.' },
+            { difficulty: 'hard', target: 'europa', prompt: 'Em qual continente fica o Estreito de Öresund, cruzado por uma ponte que vira túnel submarino?', hint: 'Liga a Dinamarca à Suécia.', fact: 'A Ponte de Öresund tem quase 8 km de extensão e mergulha em uma ilha artificial para não atrapalhar o tráfego aéreo.' },
+            { difficulty: 'hard', target: 'africa', prompt: 'Onde fica o Maciço de Tibesti, a cadeia vulcânica mais alta do Deserto do Saara?', hint: 'Principalmente no norte do Chade.', fact: 'O vulcão Emi Koussi, no Tibesti, atinge 3.445 metros de altitude bem no coração árido do Saara.' },
+            { difficulty: 'hard', target: 'africa', prompt: 'Em qual continente fica a Depressão de Danakil, um dos lugares mais quentes e geologicamente ativos da Terra?', hint: 'No Triângulo de Afar, Etiópia.', fact: 'Na Depressão de Danakil existem lagos de ácido sulfúrico com cores neon amarelas e verdes devido à atividade vulcânica.' },
+            { difficulty: 'hard', target: 'america-sul', prompt: 'Onde fica o Tepui Monte Roraima, uma montanha de topo plano que inspirou "O Mundo Perdido"?', hint: 'Na tríplice fronteira entre Brasil, Venezuela e Guiana.', fact: 'Os tepuis são formações rochosas pré-cambrianas com cerca de 2 bilhões de anos, entre as mais antigas da Terra.' },
+            { difficulty: 'hard', target: 'america-sul', prompt: 'Em qual continente fica o Estreito de Magalhães, passagem natural ao sul da Patagônia?', hint: 'Entre o continente sul-americano e a Ilha Grande da Terra do Fogo.', fact: 'Recebeu esse nome em homenagem ao navegador português Fernão de Magalhães, que o atravessou em 1520.' },
+            { difficulty: 'hard', target: 'america-norte', prompt: 'Onde fica o Monte Denali (antigo McKinley), o pico mais alto da América do Norte (6.190 m)?', hint: 'Na Cordilheira do Alasca.', fact: 'Da base ao topo, o Denali tem uma elevação vertical maior do que a do próprio Monte Everest acima do planalto tibetano.' },
+            { difficulty: 'hard', target: 'america-norte', prompt: 'Em qual região fica a Baía de Fundy, famosa por ter as maiores marés do mundo (até 16 metros)?', hint: 'Na costa atlântica do Canadá, entre Nova Escócia e Novo Brunswick.', fact: 'A cada ciclo de maré na Baía de Fundy, entram e saem mais de 100 bilhões de toneladas de água do mar.' },
+            { difficulty: 'hard', target: 'america-central', prompt: 'Onde fica o Golfo de Fonseca, compartilhado por El Salvador, Honduras e Nicarágua?', hint: 'Na costa do Oceano Pacífico da América Central.', fact: 'O Golfo de Fonseca é repleto de ilhas vulcânicas e manguezais preservados.' },
+            { difficulty: 'hard', target: 'oceania', prompt: 'Em qual continente fica a Fossa das Marianas (Abismo Challenger), o ponto mais profundo dos oceanos (11.034 m)?', hint: 'No Pacífico Ocidental, a leste das Ilhas Marianas.', fact: 'A pressão da água no fundo da Fossa das Marianas é mais de mil vezes maior que a pressão atmosférica ao nível do mar.' },
+            { difficulty: 'hard', target: 'oceania', prompt: 'Onde fica a Ilha de Páscoa (Rapa Nui), famosa pelas gigantescas estátuas de pedra Moai?', hint: 'No extremo sudeste do Triângulo Polinésio (território chileno na Oceania).', fact: 'Existem quase 900 estátuas Moai espalhadas pela ilha, muitas delas com corpos inteiros enterrados sob o solo.' },
+            { difficulty: 'hard', target: 'antartida', prompt: 'Onde ficam os Vales Secos de McMurdo, uma das regiões mais áridas da Terra onde não chove há milhões de anos?', hint: 'Na Terra de Vitória, Antártida.', fact: 'Os ventos catabáticos chegam a 320 km/h nos Vales Secos, evaporando toda a umidade e impedindo o acúmulo de neve.' },
+            { difficulty: 'hard', target: 'antartida', prompt: 'Onde fica o Lago Vostok, um imenso lago subglacial selado sob 4 km de gelo há milhões de anos?', hint: 'Próximo ao Polo Sul Geomagnético, na Antártida Oriental.', fact: 'O Lago Vostok permanece líquido graças ao calor geotérmico da Terra e à imensa pressão da camada de gelo acima dele.' },
+            { difficulty: 'hard', target: 'asia', prompt: 'Em qual continente fica o Mar de Aral, que encolheu drasticamente após o desvio de seus rios na Ásia Central?', hint: 'Entre o Cazaquistão e o Uzbequistão.', fact: 'Outrora o quarto maior lago do mundo, o Mar de Aral perdeu mais de 80% de seu volume original no século XX.' },
+            { difficulty: 'hard', target: 'europa', prompt: 'Onde fica o Monte Elbrus, considerado o pico mais alto da Europa (5.642 m)?', hint: 'Na Cordilheira do Cáucaso, próximo à fronteira com a Geórgia.', fact: 'O Monte Elbrus é um estratovulcão adormecido com dois cumes cobertos por geleiras permanentes.' },
+            { difficulty: 'hard', target: 'africa', prompt: 'Em qual continente fica o Arquipélago de Bijagós, uma reserva da biosfera com 88 ilhas no Atlântico?', hint: 'Na costa da Guiné-Bissau, África Ocidental.', fact: 'Nas ilhas Bijagós vivem os raros hipopótamos de água salgada, que nadam entre as ilhas no oceano.' }
+        ];
+
+        // Banco Exclusivo do Modo "Desafio dos Países" (~25 países por nível = 75 países únicos!)
+        const COUNTRIES_BANK = [
+            // --- PAÍSES MUITO FAMOSOS (Fácil - 25 países) ---
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-sul', prompt: 'Onde fica o país: BRASIL?', hint: 'O maior país da América do Sul, onde se fala português.', fact: 'O Brasil tem o quinto maior território do mundo e faz fronteira com 10 países diferentes.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-norte', prompt: 'Onde fica o país: CANADÁ?', hint: 'Vizinho ao norte dos Estados Unidos, famoso pela folha de bordo na bandeira.', fact: 'O Canadá possui mais lagos do que todo o resto do mundo somado!' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'asia', prompt: 'Onde fica o país: JAPÃO?', hint: 'Arquipélago tecnológico no leste asiático, cuja capital é Tóquio.', fact: 'O Japão tem uma das maiores expectativas de vida do planeta e trens-bala que atingem mais de 320 km/h.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'europa', prompt: 'Onde fica o país: ITÁLIA?', hint: 'Península em formato de bota no Mar Mediterrâneo.', fact: 'A Itália é o país com o maior número de locais declarados Patrimônio Mundial pela UNESCO.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'africa', prompt: 'Onde fica o país: EGITO?', hint: 'Terra dos faraós e das pirâmides, no nordeste africano.', fact: 'Mais de 90% da população egípcia vive às margens do vale e do delta do Rio Nilo.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'oceania', prompt: 'Onde fica o país: AUSTRÁLIA?', hint: 'Maior país da Oceania, lar dos cangurus e coalas.', fact: 'A Austrália é o único país do mundo que ocupa sozinho a maior parte de um continente inteiro.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-central', prompt: 'Onde fica o país: JAMAICA?', hint: 'Ilha caribenha terra do reggae e de Usain Bolt.', fact: 'A Jamaica foi o primeiro país do Caribe a conquistar independência do Reino Unido, em 1962.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-sul', prompt: 'Onde fica o país: COLÔMBIA?', hint: 'País sul-americano banhado tanto pelo Oceano Pacífico quanto pelo Caribe.', fact: 'A Colômbia é o país com a maior diversidade de espécies de aves do mundo.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'europa', prompt: 'Onde fica o país: GRÉCIA?', hint: 'Berço da democracia, da filosofia e dos Jogos Olímpicos.', fact: 'A Grécia possui mais de 6.000 ilhas espalhadas pelos mares Egeu e Jônico, embora apenas cerca de 227 sejam habitadas.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'asia', prompt: 'Onde fica o país: COREIA DO SUL?', hint: 'Península no leste asiático, famosa pelo K-Pop e tecnologia.', fact: 'A Coreia do Sul possui uma das conexões de internet mais rápidas e abrangentes do planeta.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'africa', prompt: 'Onde fica o país: NIGÉRIA?', hint: 'O país mais populoso de todo o continente africano.', fact: 'A indústria cinematográfica da Nigéria, apelidada de "Nollywood", é uma das maiores do mundo em número de filmes produzidos.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-norte', prompt: 'Onde fica o país: MÉXICO?', hint: 'Ao sul dos Estados Unidos, terra dos astecas e maias.', fact: 'A Cidade do México foi construída sobre as ruínas de Tenochtitlán, antiga capital asteca fundada em uma ilha de lago.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'europa', prompt: 'Onde fica o país: FRANÇA?', hint: 'Famosa por Paris, pelo Museu do Louvre e pela gastronomia.', fact: 'A França é o destino turístico mais visitado do mundo, recebendo dezenas de milhões de visitantes por ano.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'europa', prompt: 'Onde fica o país: ALEMANHA?', hint: 'No coração da Europa, famosa por Berlim e sua engenharia automotiva.', fact: 'A Alemanha faz fronteira com nove países diferentes, mais do que quase qualquer outro país europeu.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'europa', prompt: 'Onde fica o país: ESPANHA?', hint: 'Na Península Ibérica, terra do flamenco e de cidades como Madri e Barcelona.', fact: 'O espanhol é o segundo idioma com maior número de falantes nativos no mundo.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-norte', prompt: 'Onde fica o país: ESTADOS UNIDOS?', hint: 'Entre o Canadá e o México, com 50 estados.', fact: 'Os Estados Unidos possuem a maior rede ferroviária de carga do mundo.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-sul', prompt: 'Onde fica o país: CHILE?', hint: 'Faixa longa e estreita entre a Cordilheira dos Andes e o Pacífico.', fact: 'O Chile tem mais de 4.300 km de extensão norte-sul, mas uma largura média de apenas 177 km!' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-sul', prompt: 'Onde fica o país: PERU?', hint: 'Antigo centro do Império Inca, cuja capital é Lima.', fact: 'O Peru é o berço de milhares de variedades nativas de batata cultivadas há milênios nos Andes.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'asia', prompt: 'Onde fica o país: ÍNDIA?', hint: 'O país mais populoso do mundo, no sul da Ásia.', fact: 'O xadrez e o sistema numérico decimal com o conceito de zero tiveram origem na antiga Índia.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'asia', prompt: 'Onde fica o país: CHINA?', hint: 'Terceiro ou quarto maior país em área, famoso pela seda e porcelana.', fact: 'Apesar de sua imensa largura leste-oeste, toda a China opera oficialmente em um único fuso horário (horário de Pequim).' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'africa', prompt: 'Onde fica o país: MARROCOS?', hint: 'No noroeste da África, famoso por Casablanca e pelo chá de menta.', fact: 'A Universidade de Al-Qarawiyyin, em Fez (Marrocos), fundada em 859 d.C., é considerada a mais antiga ainda em funcionamento.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'africa', prompt: 'Onde fica o país: ÁFRICA DO SUL?', hint: 'No extremo sul do continente africano.', fact: 'A África do Sul possui 11 idiomas oficiais reconhecidos em sua constituição.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'oceania', prompt: 'Onde fica o país: NOVA ZELÂNDIA?', hint: 'Formado por duas ilhas principais a sudeste da Austrália.', fact: 'A Nova Zelândia foi o primeiro país do mundo a conceder o direito de voto às mulheres, em 1893.' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-central', prompt: 'Onde fica o país: PANAMÁ?', hint: 'Conecta a América Central à América do Sul.', fact: 'No Panamá, devido à curva geográfica do istmo, é possível ver o sol nascer no Pacífico e se pôr no Atlântico!' },
+            { difficulty: 'easy', fame: '🌟 País Famoso', target: 'america-central', prompt: 'Onde fica o país: CUBA?', hint: 'Maior ilha do Caribe, cuja capital é Havana.', fact: 'O colibri-abelha, encontrado em Cuba, é a menor ave do mundo, medindo cerca de 5 centímetros.' },
+
+            // --- PAÍSES INTERMEDIÁRIOS / MENOS COMUNS (Médio - 25 países) ---
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'america-sul', prompt: 'Onde fica o país: GUIANA?', hint: 'Vizinho ao norte do Brasil, único país sul-americano com o inglês como idioma oficial.', fact: 'A Guiana possui as Cataratas de Kaieteur, uma das quedas d’água de volume único mais poderosas do mundo.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'europa', prompt: 'Onde fica o país: ESTÔNIA?', hint: 'País báltico ao sul da Finlândia, referência mundial em governo digital.', fact: 'Na Estônia, 99% dos serviços públicos estão disponíveis online 24 horas por dia, incluindo votações eleitorais.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'africa', prompt: 'Onde fica o país: NAMÍBIA?', hint: 'No sudoeste africano, abriga o deserto costeiro mais antigo do mundo.', fact: 'O Deserto do Namibe tem cerca de 55 milhões de anos e possui dunas gigantes que encontram diretamente o Oceano Atlântico.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'asia', prompt: 'Onde fica o país: MONGÓLIA?', hint: 'Entre a Rússia e a China, o país soberano com menor densidade populacional do mundo.', fact: 'Na Mongólia há mais cavalos do que pessoas, e grande parte da população ainda mantém tradições nômades nas estepes.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'america-central', prompt: 'Onde fica o país: HONDURAS?', hint: 'Entre a Guatemala, El Salvador e Nicarágua.', fact: 'Honduras abriga as ruínas maias de Copán, famosas por suas escadarias esculpidas com milhares de hieróglifos.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'oceania', prompt: 'Onde fica o país: PAPUA-NOVA GUINÉ?', hint: 'Metade oriental de uma grande ilha ao norte da Austrália.', fact: 'Papua-Nova Guiné é o país linguisticamente mais diverso da Terra, com mais de 840 idiomas diferentes falados!' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'europa', prompt: 'Onde fica o país: ALBÂNIA?', hint: 'Nos Bálcãs, de frente para o "salto da bota" da Itália.', fact: 'A Albânia possui mais de 170 mil bunkers de concreto construídos durante o século XX espalhados por todo o território.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'africa', prompt: 'Onde fica o país: SENEGAL?', hint: 'O ponto mais ocidental do continente africano, cuja capital é Dacar.', fact: 'O Lago Retba (Lago Rosa), no Senegal, ganha uma cor rosada vibrante devido a uma alga que prospera em sua alta salinidade.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'asia', prompt: 'Onde fica o país: OMÃ?', hint: 'No sudeste da Península Arábica, conhecido por seus oásis (wadis) e fortes antigos.', fact: 'Omã é o Estado independente mais antigo do mundo árabe, com uma história marítima milenar no Oceano Índico.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'america-sul', prompt: 'Onde fica o país: BOLÍVIA?', hint: 'País sem saída para o mar no coração da América do Sul, lar do Salar de Uyuni.', fact: 'O Salar de Uyuni, na Bolívia, é o maior deserto de sal do mundo e vira um espelho gigante na época de chuvas.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'europa', prompt: 'Onde fica o país: LETÔNIA?', hint: 'Entre a Estônia e a Lituânia, às margens do Mar Báltico.', fact: 'A capital da Letônia, Riga, possui uma das maiores coleções de arquitetura Art Nouveau do mundo.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'europa', prompt: 'Onde fica o país: LITUÂNIA?', hint: 'O mais meridional dos três países bálticos, cuja capital é Vilnius.', fact: 'O centro geográfico da Europa, segundo o Instituto Geográfico Nacional da França, fica próximo a Vilnius, na Lituânia.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'europa', prompt: 'Onde fica o país: ESLOVÁQUIA?', hint: 'Vizinha à República Tcheca, Polônia, Ucrânia, Hungria e Áustria.', fact: 'A Eslováquia tem a maior quantidade de castelos e palácios per capita do mundo.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'africa', prompt: 'Onde fica o país: GANA?', hint: 'Na África Ocidental, antiga "Costa do Ouro", cuja capital é Acra.', fact: 'Gana foi o primeiro país da África Subsaariana a conquistar independência do domínio colonial, em 1957.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'africa', prompt: 'Onde fica o país: ETIÓPIA?', hint: 'No Chifre da África, berço histórico do café arábica.', fact: 'A Etiópia segue um calendário próprio que tem 13 meses e está cerca de 7 anos atrás do calendário gregoriano!' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'africa', prompt: 'Onde fica o país: BOTSUANA?', hint: 'Ao norte da África do Sul, famoso pela preservação de elefantes.', fact: 'Botsuana abriga a maior população de elefantes africanos do mundo, com mais de 130 mil animais.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'asia', prompt: 'Onde fica o país: NEPAL?', hint: 'Entre a Índia e a China, onde fica a maior parte do Himalaia.', fact: 'O Nepal é o único país do mundo cuja bandeira nacional não tem formato retangular ou quadrado.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'asia', prompt: 'Onde fica o país: SRI LANKA?', hint: 'Ilha em formato de gota ao sul da Índia, famosa pelo chá.', fact: 'O Sri Lanka foi o primeiro país do mundo a eleger uma mulher como primeira-ministra, Sirimavo Bandaranaike, em 1960.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'asia', prompt: 'Onde fica o país: CAZAQUISTÃO?', hint: 'O maior país sem litoral do mundo, estendendo-se da Ásia Central ao Leste Europeu.', fact: 'É no Cazaquistão que fica o Cosmódromo de Baikonur, de onde partiu Yuri Gagarin para o primeiro voo espacial humano.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'america-sul', prompt: 'Onde fica o país: PARAGUAI?', hint: 'Faz fronteira com Brasil, Argentina e Bolívia.', fact: 'O Paraguai é um dos poucos países bilíngues das Américas onde a língua indígena (guarani) é falada pela maioria da população.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'america-sul', prompt: 'Onde fica o país: URUGUAI?', hint: 'Ao sul do Brasil, às margens do Rio da Prata.', fact: 'O Uruguai sediou e venceu a primeira Copa do Mundo de Futebol da história, em 1930.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'america-central', prompt: 'Onde fica o país: NICARÁGUA?', hint: 'Entre Honduras e Costa Rica, conhecida como a "Terra de Lagos e Vulcões".', fact: 'A cidade colonial de Granada, na Nicarágua, é uma das cidades europeias mais antigas das Américas.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'oceania', prompt: 'Onde fica o país: FIJI?', hint: 'Arquipélago no Pacífico Sul com mais de 300 ilhas.', fact: 'Fiji é mundialmente famoso pelo rugby sevens, esporte no qual conquistou medalhas de ouro olímpicas.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'oceania', prompt: 'Onde fica o país: SAMOA?', hint: 'Nação insular na Polinésia, cuja capital é Apia.', fact: 'Em 2011, Samoa pulou um dia inteiro no calendário (30 de dezembro) para alinhar seu fuso horário com Austrália e Nova Zelândia.' },
+            { difficulty: 'medium', fame: '🧭 Menos Óbvio', target: 'africa', prompt: 'Onde fica o país: TUNÍSIA?', hint: 'O país mais setentrional da África, onde ficava a antiga Cartago.', fact: 'Várias cenas desérticas originais do planeta Tatooine, de Star Wars, foram filmadas no sul da Tunísia.' },
+
+            // --- PAÍSES QUASE SEM NENHUMA FAMA / RAROS (Difícil / Mestre - 25 países) ---
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'oceania', prompt: 'Onde fica o país: TUVALU?', hint: 'Pequena nação polinésia formada por atóis de coral no Oceano Pacífico.', fact: 'Tuvalu é um dos países menos visitados do mundo e ganha milhões de dólares licenciando seu domínio de internet ".tv"!' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'oceania', prompt: 'Onde fica o país: NAURU?', hint: 'A menor república insular do mundo, localizada na Micronésia.', fact: 'Nauru tem apenas 21 km² e é o único país do mundo sem uma capital oficialmente declarada por lei.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'oceania', prompt: 'Onde fica o país: KIRIBATI?', hint: 'Nação insular no Pacífico Central que se espalha pelos 4 hemisférios da Terra.', fact: 'Kiribati é o primeiro país do mundo a celebrar a chegada de cada Ano Novo, graças ao fuso horário UTC+14.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'africa', prompt: 'Onde fica o país: COMORES?', hint: 'Pequeno arquipélago vulcânico entre Moçambique e Madagascar.', fact: 'Conhecidas como as "Ilhas Perfumadas", Comores é um dos maiores produtores mundiais de essência de ylang-ylang e baunilha.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'africa', prompt: 'Onde fica o país: SÃO TOMÉ E PRÍNCIPE?', hint: 'Pequeno país insular de língua portuguesa no Golfo da Guiné.', fact: 'São Tomé e Príncipe já foi o maior produtor mundial de cacau no início do século XX, ganhando o apelido de "Ilhas do Chocolate".' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'africa', prompt: 'Onde fica o país: BURKINA FASO?', hint: 'País sem litoral na África Ocidental, cujo nome significa "Terra dos Homens Íntegros".', fact: 'A capital de Burkina Faso, Ouagadougou, sedia o FESPACO, o maior e mais antigo festival de cinema do continente africano.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'africa', prompt: 'Onde fica o país: ERITREIA?', hint: 'Às margens do Mar Vermelho, faz fronteira com Sudão, Etiópia e Djibuti.', fact: 'A capital da Eritreia, Asmara, é famosa por preservar uma das maiores coleções de arquitetura modernista dos anos 1930 no mundo.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'asia', prompt: 'Onde fica o país: TAJIQUISTÃO?', hint: 'País montanhoso na Ásia Central, onde mais de 90% do território é coberto por montanhas.', fact: 'O Tajiquistão abriga a cordilheira Pamir, conhecida há séculos pelos exploradores como o "Teto do Mundo".' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'asia', prompt: 'Onde fica o país: BRUNEI?', hint: 'Pequeno e riquíssimo sultanato situado na ilha de Bornéu.', fact: 'Brunei possui um dos maiores palácios residenciais do mundo, o Istana Nurul Iman, com mais de 1.700 quartos.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'asia', prompt: 'Onde fica o país: TURCOMENISTÃO?', hint: 'Na Ásia Central, às margens do Mar Cáspio e coberto pelo Deserto de Karakum.', fact: 'No Turcomenistão fica a Cratera de Darvaza, conhecida como "Porta do Inferno", um campo de gás natural que arde continuamente há décadas.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'europa', prompt: 'Onde fica o país: MOLDÁVIA?', hint: 'Encravado entre a Romênia e a Ucrânia, no Leste Europeu.', fact: 'A Moldávia abriga a Mileștii Mici, a maior adega subterrânea de vinhos do mundo, com mais de 200 km de túneis.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'europa', prompt: 'Onde fica o país: SAN MARINO?', hint: 'Microestado montanhoso totalmente cercado pelo território da Itália.', fact: 'Fundado no ano 301 d.C., San Marino é a república constitucional mais antiga ainda existente no mundo.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'europa', prompt: 'Onde fica o país: ANDORRA?', hint: 'Pequeno principado encravado nos Montes Pireneus, entre França e Espanha.', fact: 'Andorra é o único país independente do mundo cujo idioma oficial é o catalão.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'america-central', prompt: 'Onde fica o país: SÃO CRISTÓVÃO E NÉVIS?', hint: 'Nação insular no Caribe, o menor país soberano das Américas em área e população.', fact: 'São Cristóvão e Névis é formado por duas ilhas vulcânicas separadas por um estreito canal chamado "The Narrows".' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'america-central', prompt: 'Onde fica o país: ANTÍGUA E BARBUDA?', hint: 'País insular no leste do Caribe, famoso por afirmar ter "uma praia para cada dia do ano".', fact: 'Antígua e Barbuda possui exatamente 365 praias de areia branca e rosa banhadas pelo Mar do Caribe e pelo Atlântico.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'america-central', prompt: 'Onde fica o país: GRANADA?', hint: 'Conhecida como a "Ilha das Especiarias" no sul do Caribe.', fact: 'Granada é um dos maiores exportadores mundiais de noz-moscada, tanto que a especiaria aparece estampada em sua bandeira nacional!' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'america-sul', prompt: 'Onde fica o país: SURINAME?', hint: 'O menor país independente da América do Sul, onde o neerlandês (holandês) é idioma oficial.', fact: 'A capital do Suriname, Paramaribo, tem um centro histórico famoso por suas construções coloniais inteiramente feitas de madeira.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'oceania', prompt: 'Onde fica o país: VANUATU?', hint: 'Arquipélago vulcânico na Melanésia, a leste da Austrália.', fact: 'Em Vanuatu nasceu o "naghol", um ritual tradicional de salto de torres de madeira preso por cipós que inspirou o bungee jump moderno!' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'oceania', prompt: 'Onde fica o país: ILHAS SALOMÃO?', hint: 'Arquipélago no Pacífico Sul, a leste da Papua-Nova Guiné.', fact: 'As Ilhas Salomão são formadas por quase mil ilhas e atóis tropicais com recifes de coral pouco explorados.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'oceania', prompt: 'Onde fica o país: ESTADOS FEDERADOS DA MICRONÉSIA?', hint: 'Nação espalhada por mais de 600 ilhas no Pacífico Ocidental.', fact: 'Na ilha de Yap, na Micronésia, discos gigantes de pedra calcária chamados "Pedras Rai" foram usados tradicionalmente como moeda.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'africa', prompt: 'Onde fica o país: BENIM?', hint: 'Pequeno país na África Ocidental, entre o Togo e a Nigéria.', fact: 'Ganvié, no Benim, é conhecida como a "Veneza da África", uma vila inteira construída sobre palafitas no meio de um lago.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'africa', prompt: 'Onde fica o país: GUINÉ EQUATORIAL?', hint: 'Na África Central, único país soberano africano onde o espanhol é idioma oficial.', fact: 'A capital da Guiné Equatorial, Malabo, fica situada na ilha vulcânica de Bioko, e não na parte continental do país.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'asia', prompt: 'Onde fica o país: MALDIVAS?', hint: 'O país mais plano do mundo, formado por cerca de 1.200 ilhas de coral no Índico.', fact: 'A altitude média das Maldivas é de apenas 1,5 metro acima do nível do mar, tornando-o o país mais baixo do planeta.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'europa', prompt: 'Onde fica o país: MONTENEGRO?', hint: 'Pequeno país montanhoso nos Bálcãs, às margens do Mar Adriático.', fact: 'A Baía de Kotor, em Montenegro, é frequentemente chamada de o fiorde mais meridional da Europa.' },
+            { difficulty: 'hard', fame: '💎 País Raro', target: 'america-central', prompt: 'Onde fica o país: SÃO VICENTE E GRANADINAS?', hint: 'Cadeia de ilhas vulcânicas no Caribe, entre Santa Lúcia e Granada.', fact: 'As praias de areia negra vulcânica de São Vicente serviram de cenário para os filmes de "Piratas do Caribe".' }
+        ];
+
+        const DIFFICULTY_CONFIG = {
+            easy: {
+                label: 'Fácil',
+                lives: 3,
+                questionsCount: 12,
+                timeLimit: 25,
+                multiplier: 1,
+                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                desc: '3 vidas • 25s por rodada • 65 perguntas únicas fáceis (12 por rodada).'
+            },
+            medium: {
+                label: 'Médio',
+                lives: 3,
+                questionsCount: 15,
+                timeLimit: 20,
+                multiplier: 1.5,
+                badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+                desc: '3 vidas • 20s por rodada • 65 perguntas médias e pontos 1.5x (15 por rodada).'
+            },
+            hard: {
+                label: 'Mestre 🔥',
+                lives: 2,
+                questionsCount: 18,
+                timeLimit: 15,
+                multiplier: 2,
+                badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                desc: '2 vidas • 15s por rodada • 65 perguntas raras e pontos 2x (18 por rodada).'
+            }
+        };
+
+        /* ==========================================================================
+           ESTADO DO JOGO, RECORDE E HISTÓRICO ANTI-REPETIÇÃO
+           ========================================================================== */
+        let highScore = 0;
+        try {
+            highScore = parseInt(localStorage.getItem('geomestre_highscore') || '0', 10) || 0;
+        } catch (e) {
+            highScore = 0;
+        }
+
+        // Guarda os enunciados já vistos na sessão para garantir zero repetição entre partidas
+        const seenPrompts = new Set();
+
+        let gameState = {
+            model: 8, // 8 (detalhado) ou 6 (clássico: América unificada)
+            difficulty: 'easy', // 'easy', 'medium', 'hard'
+            mode: 'explore', // 'explore', 'countries' ou 'quiz'
+            score: 0,
+            lives: 3,
+            maxLives: 3,
+            combo: 0,
+            maxCombo: 0,
+            currentQuestionIndex: 0,
+            correctAnswersCount: 0,
+            questions: [],
+            isLocked: false,
+            timerInterval: null,
+            timeLeft: 25
+        };
+
+        function updateHighScoreDisplay() {
+            const el = document.getElementById('highScoreHeader');
+            if (el) el.textContent = highScore;
+        }
+        updateHighScoreDisplay();
+
+        /* ==========================================================================
+           FUNÇÕES DE NAVEGAÇÃO E CONFIGURAÇÃO
+           ========================================================================== */
+        function toggleInfoModal(show) {
+            playSoundClick();
+            const modal = document.getElementById('infoModal');
+            if (!modal) return;
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function stopQuestionTimer() {
+            if (gameState.timerInterval) {
+                clearInterval(gameState.timerInterval);
+                gameState.timerInterval = null;
+            }
+        }
+
+        function setContinentModel(num) {
+            playSoundClick();
+            gameState.model = num;
+            const btn8 = document.getElementById('model8Btn');
+            const btn6 = document.getElementById('model6Btn');
+            const desc = document.getElementById('modelDesc');
+
+            if (num === 8) {
+                btn8.className = 'py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-sky-600 border-sky-400 text-white shadow-md';
+                btn6.className = 'py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700';
+                desc.textContent = 'Divide a América em: Norte, Central e Sul.';
+            } else {
+                btn6.className = 'py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-sky-600 border-sky-400 text-white shadow-md';
+                btn8.className = 'py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700';
+                desc.textContent = 'Modelo Clássico: América (unificada), Europa, Ásia, África, Oceania e Antártida.';
+            }
+        }
+
+        function setDifficulty(diff) {
+            playSoundClick();
+            gameState.difficulty = diff;
+
+            const btns = {
+                easy: document.getElementById('diffEasyBtn'),
+                medium: document.getElementById('diffMediumBtn'),
+                hard: document.getElementById('diffHardBtn')
+            };
+
+            const activeStyles = {
+                easy: 'py-2 px-2 rounded-xl text-xs font-bold border transition bg-emerald-600 border-emerald-400 text-white shadow-md',
+                medium: 'py-2 px-2 rounded-xl text-xs font-bold border transition bg-amber-600 border-amber-400 text-white shadow-md',
+                hard: 'py-2 px-2 rounded-xl text-xs font-bold border transition bg-rose-600 border-rose-400 text-white shadow-md'
+            };
+
+            const inactiveStyle = 'py-2 px-2 rounded-xl text-xs font-bold border transition bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700';
+
+            Object.keys(btns).forEach(key => {
+                if (btns[key]) {
+                    btns[key].className = key === diff ? activeStyles[key] : inactiveStyle;
+                }
+            });
+
+            const descEl = document.getElementById('diffDesc');
+            if (descEl && DIFFICULTY_CONFIG[diff]) {
+                descEl.textContent = DIFFICULTY_CONFIG[diff].desc;
+            }
+        }
+
+        function returnToMenu() {
+            playSoundClick();
+            stopQuestionTimer();
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('flex');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('factModal').classList.add('hidden');
+            document.getElementById('menuScreen').classList.remove('hidden');
+        }
+
+        function restartCurrentGame() {
+            startGame(gameState.mode);
+        }
+
+        /* ==========================================================================
+           INICIALIZAÇÃO DA PARTIDA E GERAÇÃO DE PERGUNTAS
+           ========================================================================== */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // Seleciona perguntas priorizando aquelas ainda não respondidas nesta sessão
+        function pickNonRepeatingQuestions(pool, count) {
+            let unseen = pool.filter(item => !seenPrompts.has(item.prompt));
+
+            // Se todas ou quase todas já foram vistas, reinicia o ciclo de memória para esse pool
+            if (unseen.length < count) {
+                pool.forEach(item => seenPrompts.delete(item.prompt));
+                unseen = [...pool];
+            }
+
+            const chosen = shuffleArray(unseen).slice(0, count);
+            chosen.forEach(item => seenPrompts.add(item.prompt));
+            return chosen;
+        }
+
+        function buildQuestions() {
+            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+            const totalQ = cfg.questionsCount;
+            let list = [];
+
+            if (gameState.mode === 'explore') {
+                let pool = gameState.model === 8
+                    ? ['america-norte', 'america-central', 'america-sul', 'europa', 'africa', 'asia', 'oceania', 'antartida']
+                    : ['america', 'europa', 'africa', 'asia', 'oceania', 'antartida'];
+
+                let shuffledPool = shuffleArray(pool);
+                while (shuffledPool.length < totalQ) {
+                    shuffledPool = shuffledPool.concat(shuffleArray(pool));
+                }
+                shuffledPool = shuffledPool.slice(0, totalQ);
+
+                list = shuffledPool.map(regionKey => {
+                    const displayName = regionKey === 'america' ? 'América' : REGIONS_DATA[regionKey].name;
+                    const hintText = gameState.difficulty === 'hard'
+                        ? 'Rápido! Clique na região correta antes que o tempo acabe!'
+                        : 'Localize e clique nesta região no mapa-múndi!';
+                    return {
+                        target: regionKey,
+                        prompt: `Onde fica: ${displayName}?`,
+                        hint: hintText,
+                        customFact: null,
+                        badgeLabel: '🧭 Modo Exploração'
+                    };
+                });
+            } else if (gameState.mode === 'countries') {
+                // MODO DESAFIO DOS PAÍSES (~25 países únicos por dificuldade, sem repetição entre partidas)
+                const primaryPool = COUNTRIES_BANK.filter(q => q.difficulty === gameState.difficulty);
+                const selected = pickNonRepeatingQuestions(primaryPool, totalQ);
+
+                list = selected.map(q => {
+                    let target = q.target;
+                    if (gameState.model === 6 && target.startsWith('america')) {
+                        target = 'america';
+                    }
+                    const hintText = gameState.difficulty === 'hard'
+                        ? 'Modo Mestre: Sem dicas geográficas! Clique no continente deste país.'
+                        : q.hint;
+
+                    return {
+                        target: target,
+                        prompt: q.prompt,
+                        hint: hintText,
+                        customFact: q.fact,
+                        badgeLabel: `🏳️ Desafio dos Países • ${q.fame}`
+                    };
+                });
+            } else {
+                // MODO QUIZ GERAL (40 perguntas únicas por dificuldade = 65 no total por nível!)
+                const primaryPool = QUIZ_BANK.filter(q => q.difficulty === gameState.difficulty);
+                const selected = pickNonRepeatingQuestions(primaryPool, totalQ);
+
+                list = selected.map(q => {
+                    let target = q.target;
+                    if (gameState.model === 6 && target.startsWith('america')) {
+                        target = 'america';
+                    }
+                    const hintText = gameState.difficulty === 'hard'
+                        ? 'Modo Mestre: Sem dicas extras! Selecione no mapa ou nos botões.'
+                        : q.hint;
+
+                    return {
+                        target: target,
+                        prompt: q.prompt,
+                        hint: hintText,
+                        customFact: q.fact,
+                        badgeLabel: '🧠 Quiz Geral'
+                    };
+                });
+            }
+            return list;
+        }
+
+        function renderActionButtons() {
+            const container = document.getElementById('quickButtonsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const items = gameState.model === 8
+                ? [
+                    { id: 'america-norte', label: 'América do Norte', cls: 'bg-orange-500 hover:bg-orange-400 text-white' },
+                    { id: 'america-central', label: 'América Central', cls: 'bg-yellow-500 hover:bg-yellow-400 text-slate-900' },
+                    { id: 'america-sul', label: 'América do Sul', cls: 'bg-green-500 hover:bg-green-400 text-white' },
+                    { id: 'europa', label: 'Europa', cls: 'bg-blue-500 hover:bg-blue-400 text-white' },
+                    { id: 'africa', label: 'África', cls: 'bg-purple-500 hover:bg-purple-400 text-white' },
+                    { id: 'asia', label: 'Ásia', cls: 'bg-red-500 hover:bg-red-400 text-white' },
+                    { id: 'oceania', label: 'Oceania', cls: 'bg-cyan-500 hover:bg-cyan-400 text-white' },
+                    { id: 'antartida', label: 'Antártida', cls: 'bg-slate-200 hover:bg-white text-slate-900' }
+                ]
+                : [
+                    { id: 'america', label: 'América', cls: 'bg-emerald-500 hover:bg-emerald-400 text-white' },
+                    { id: 'europa', label: 'Europa', cls: 'bg-blue-500 hover:bg-blue-400 text-white' },
+                    { id: 'africa', label: 'África', cls: 'bg-purple-500 hover:bg-purple-400 text-white' },
+                    { id: 'asia', label: 'Ásia', cls: 'bg-red-500 hover:bg-red-400 text-white' },
+                    { id: 'oceania', label: 'Oceania', cls: 'bg-cyan-500 hover:bg-cyan-400 text-white' },
+                    { id: 'antartida', label: 'Antártida', cls: 'bg-slate-200 hover:bg-white text-slate-900' }
+                ];
+
+            items.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `btn-game px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${item.cls}`;
+                btn.textContent = item.label;
+                btn.onclick = () => handleRegionClick(item.id);
+                container.appendChild(btn);
+            });
+        }
+
+        function startGame(mode) {
+            playSoundClick();
+            stopQuestionTimer();
+
+            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+            gameState.mode = mode;
+            gameState.score = 0;
+            gameState.lives = cfg.lives;
+            gameState.maxLives = cfg.lives;
+            gameState.combo = 0;
+            gameState.maxCombo = 0;
+            gameState.currentQuestionIndex = 0;
+            gameState.correctAnswersCount = 0;
+            gameState.isLocked = false;
+            gameState.questions = buildQuestions();
+
+            document.getElementById('menuScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            const gameScreen = document.getElementById('gameScreen');
+            gameScreen.classList.remove('hidden');
+            gameScreen.classList.add('flex');
+
+            const diffBadge = document.getElementById('hudDifficultyBadge');
+            diffBadge.textContent = cfg.label;
+            diffBadge.className = `text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg border ${cfg.badgeClass}`;
+
+            const timerContainer = document.getElementById('timerContainer');
+            if (cfg.timeLimit > 0) {
+                timerContainer.classList.remove('hidden');
+                timerContainer.classList.add('flex');
+            } else {
+                timerContainer.classList.add('hidden');
+                timerContainer.classList.remove('flex');
+            }
+
+            renderActionButtons();
+            updateHUD();
+            loadCurrentQuestion();
+        }
+
+        function startQuestionTimer() {
+            stopQuestionTimer();
+            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+            if (!cfg.timeLimit || cfg.timeLimit <= 0) return;
+
+            gameState.timeLeft = cfg.timeLimit;
+            const timerValEl = document.getElementById('timerValue');
+            const timerContainer = document.getElementById('timerContainer');
+            timerValEl.textContent = gameState.timeLeft;
+            timerContainer.classList.remove('animate-pulse', 'bg-red-700');
+
+            gameState.timerInterval = setInterval(() => {
+                if (gameState.isLocked) {
+                    stopQuestionTimer();
+                    return;
+                }
+
+                gameState.timeLeft--;
+                timerValEl.textContent = Math.max(0, gameState.timeLeft);
+
+                if (gameState.timeLeft <= 5 && gameState.timeLeft > 0) {
+                    playSoundTick(true);
+                    timerContainer.classList.add('animate-pulse', 'bg-red-700');
+                } else if (gameState.timeLeft > 5) {
+                    playSoundTick(false);
+                }
+
+                if (gameState.timeLeft <= 0) {
+                    stopQuestionTimer();
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function handleTimeOut() {
+            if (gameState.isLocked) return;
+            playSoundError();
+            gameState.combo = 0;
+            gameState.lives--;
+            updateHUD();
+
+            showWrongToast('⏰ Tempo esgotado! Você perdeu 1 vida.');
+
+            if (gameState.lives <= 0) {
+                gameState.isLocked = true;
+                setTimeout(() => {
+                    endGame(false);
+                }, 900);
+            } else {
+                gameState.isLocked = true;
+                setTimeout(() => {
+                    gameState.currentQuestionIndex++;
+                    if (gameState.currentQuestionIndex >= gameState.questions.length) {
+                        endGame(true);
+                    } else {
+                        loadCurrentQuestion();
+                    }
+                }, 1100);
+            }
+        }
+
+        function updateHUD() {
+            const totalQ = gameState.questions.length || 12;
+
+            const livesDiv = document.getElementById('livesDisplay');
+            let heartsHTML = '';
+            for (let i = 0; i < gameState.maxLives; i++) {
+                heartsHTML += i < gameState.lives
+                    ? '<span class="text-xl sm:text-2xl transition-transform">❤️</span>'
+                    : '<span class="text-xl sm:text-2xl opacity-25 grayscale">🖤</span>';
+            }
+            livesDiv.innerHTML = heartsHTML;
+
+            document.getElementById('scoreDisplay').textContent = gameState.score;
+
+            const comboBadge = document.getElementById('comboBadge');
+            if (gameState.combo >= 2) {
+                comboBadge.classList.remove('hidden');
+                document.getElementById('comboValue').textContent = gameState.combo;
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+
+            const qNum = Math.min(gameState.currentQuestionIndex + 1, totalQ);
+            document.getElementById('questionCounter').textContent = `${qNum} / ${totalQ}`;
+            const mobileCounter = document.getElementById('mobileQuestionCounter');
+            if (mobileCounter) mobileCounter.textContent = `${qNum}/${totalQ}`;
+
+            const pct = ((gameState.currentQuestionIndex) / totalQ) * 100;
+            document.getElementById('progressBar').style.width = `${pct}%`;
+        }
+
+        function loadCurrentQuestion() {
+            gameState.isLocked = false;
+            clearMapHighlights();
+
+            const q = gameState.questions[gameState.currentQuestionIndex];
+            const modeBadge = document.getElementById('modeBadge');
+            modeBadge.textContent = q.badgeLabel || (gameState.mode === 'explore' ? '🧭 Modo Exploração' : '🧠 Quiz Desafio');
+            
+            document.getElementById('questionText').textContent = q.prompt;
+            document.getElementById('questionSubtext').textContent = q.hint;
+            updateHUD();
+            startQuestionTimer();
+        }
+
+        /* ==========================================================================
+           INTERAÇÃO COM O MAPA-MÚNDI E TOOLTIPS
+           ========================================================================== */
+        function getRegionDisplayName(regionId) {
+            if (regionId === 'america') return 'América';
+            if (gameState.model === 6 && regionId.startsWith('america')) {
+                return `América (${REGIONS_DATA[regionId].name})`;
+            }
+            return REGIONS_DATA[regionId] ? REGIONS_DATA[regionId].name : regionId;
+        }
+
+        function clearMapHighlights() {
+            document.querySelectorAll('.continent-group').forEach(el => {
+                el.classList.remove('continent-correct', 'continent-wrong');
+            });
+        }
+
+        function highlightRegionOnMap(regionId, className) {
+            if (regionId === 'america') {
+                ['america-norte', 'america-central', 'america-sul'].forEach(sub => {
+                    const el = document.getElementById(`region-${sub}`);
+                    if (el) el.classList.add(className);
+                });
+            } else {
+                const el = document.getElementById(`region-${regionId}`);
+                if (el) el.classList.add(className);
+            }
+        }
+
+        let toastTimeout = null;
+        function showWrongToast(msg) {
+            const toast = document.getElementById('wrongToast');
+            if (!toast) return;
+            toast.textContent = `❌ ${msg}`;
+            toast.classList.remove('hidden');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 1600);
+        }
+
+        // Eventos de hover no mapa para exibir o nome da região (exceto no modo Mestre para manter o desafio)
+        document.querySelectorAll('.continent-group').forEach(group => {
+            group.addEventListener('mousemove', (e) => {
+                const tooltip = document.getElementById('mapTooltip');
+                if (!tooltip) return;
+                if (gameState.difficulty === 'hard') {
+                    tooltip.classList.add('hidden');
+                    return;
+                }
+                const regionId = group.getAttribute('data-region');
+                const rect = group.ownerSVGElement.parentElement.getBoundingClientRect();
+                tooltip.textContent = getRegionDisplayName(regionId);
+                tooltip.style.left = `${Math.min(rect.width - 130, Math.max(10, e.clientX - rect.left + 12))}px`;
+                tooltip.style.top = `${Math.max(10, e.clientY - rect.top - 32)}px`;
+                tooltip.classList.remove('hidden');
+            });
+
+            group.addEventListener('mouseleave', () => {
+                const tooltip = document.getElementById('mapTooltip');
+                if (tooltip) tooltip.classList.add('hidden');
+            });
+        });
+
+        function handleRegionClick(clickedId) {
+            if (gameState.isLocked) return;
+
+            let normalizedClick = clickedId;
+            if (gameState.model === 6 && clickedId.startsWith('america')) {
+                normalizedClick = 'america';
+            }
+
+            const currentQ = gameState.questions[gameState.currentQuestionIndex];
+            const isCorrect = (normalizedClick === currentQ.target);
+
+            if (isCorrect) {
+                gameState.isLocked = true;
+                stopQuestionTimer();
+                playSoundSuccess();
+
+                const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+
+                gameState.combo++;
+                if (gameState.combo > gameState.maxCombo) gameState.maxCombo = gameState.combo;
+                gameState.correctAnswersCount++;
+
+                const comboBonus = (gameState.combo - 1) * 25;
+                const timeBonus = cfg.timeLimit > 0 ? gameState.timeLeft * 5 : 0;
+                const earned = Math.round((100 + comboBonus + timeBonus) * cfg.multiplier);
+                gameState.score += earned;
+
+                highlightRegionOnMap(normalizedClick, 'continent-correct');
+                updateHUD();
+
+                setTimeout(() => {
+                    showFactModal(clickedId, earned, currentQ.customFact);
+                }, 450);
+
+            } else {
+                playSoundError();
+                gameState.combo = 0;
+                gameState.lives--;
+                updateHUD();
+
+                highlightRegionOnMap(normalizedClick, 'continent-wrong');
+                setTimeout(() => {
+                    clearMapHighlights();
+                }, 500);
+
+                const clickedName = getRegionDisplayName(clickedId);
+                showWrongToast(`Ops! Você selecionou: ${clickedName}.`);
+
+                if (gameState.lives <= 0) {
+                    gameState.isLocked = true;
+                    stopQuestionTimer();
+                    setTimeout(() => {
+                        endGame(false);
+                    }, 800);
+                }
+            }
+        }
+
+        function showFactModal(clickedSubRegionId, pointsEarned, customFact = null) {
+            let dataKey = clickedSubRegionId;
+            if (dataKey === 'america') {
+                const americas = ['america-norte', 'america-central', 'america-sul'];
+                dataKey = americas[Math.floor(Math.random() * americas.length)];
+            }
+
+            const regionObj = REGIONS_DATA[dataKey];
+            const chosenFact = customFact || regionObj.facts[Math.floor(Math.random() * regionObj.facts.length)];
+
+            const displayTitle = (gameState.model === 6 && dataKey.startsWith('america'))
+                ? `América (${regionObj.name})`
+                : regionObj.name;
+
+            document.getElementById('pointsEarnedText').textContent = pointsEarned;
+            document.getElementById('factContinentTitle').textContent = displayTitle;
+            document.getElementById('factText').textContent = chosenFact;
+
+            document.getElementById('factModal').classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            playSoundClick();
+            document.getElementById('factModal').classList.add('hidden');
+            gameState.currentQuestionIndex++;
+
+            if (gameState.currentQuestionIndex >= gameState.questions.length) {
+                document.getElementById('progressBar').style.width = '100%';
+                endGame(true);
+            } else {
+                loadCurrentQuestion();
+            }
+        }
+
+        /* ==========================================================================
+           TELA DE FIM DE JOGO E CLASSIFICAÇÃO
+           ========================================================================== */
+        function endGame(completedAll) {
+            stopQuestionTimer();
+            playSoundGameOver(completedAll);
+
+            const totalQ = gameState.questions.length;
+
+            let isNewRecord = false;
+            if (gameState.score > highScore) {
+                highScore = gameState.score;
+                isNewRecord = true;
+                try {
+                    localStorage.setItem('geomestre_highscore', String(highScore));
+                } catch (e) {
+                    // Ignora caso localStorage esteja restrito
+                }
+                updateHighScoreDisplay();
+            }
+
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('flex');
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+
+            const newRecordBanner = document.getElementById('newRecordBanner');
+            if (isNewRecord && gameState.score > 0) {
+                newRecordBanner.classList.remove('hidden');
+            } else {
+                newRecordBanner.classList.add('hidden');
+            }
+
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('finalAccuracy').textContent = `${gameState.correctAnswersCount}/${totalQ}`;
+            document.getElementById('finalMaxCombo').textContent = `${gameState.maxCombo}x`;
+
+            const endEmoji = document.getElementById('endEmoji');
+            const endSubtitle = document.getElementById('endSubtitle');
+            const endTitle = document.getElementById('endTitle');
+            const endMessage = document.getElementById('endMessage');
+
+            if (!completedAll) {
+                endEmoji.textContent = '🧭';
+                endSubtitle.textContent = 'Fim das Tentativas';
+                endTitle.textContent = 'Explorador Iniciante';
+                endMessage.textContent = 'Não desanime! Cada expedição é uma oportunidade de aprender mais sobre o nosso planeta.';
+            } else if (gameState.difficulty === 'hard' && gameState.score >= 2200) {
+                endEmoji.textContent = '👑';
+                endSubtitle.textContent = 'Nível Mestre Superado!';
+                endTitle.textContent = 'Grão-Mestre Cartógrafo';
+                endMessage.textContent = 'Extraordinário! Você dominou países raros, estreitos e desertos sob pressão do relógio!';
+            } else if (gameState.score >= 1200) {
+                endEmoji.textContent = '🏆';
+                endSubtitle.textContent = 'Excelente Desempenho!';
+                endTitle.textContent = 'Mestre da Geografia';
+                endMessage.textContent = 'Parabéns! Você completou toda a volta ao mundo com grande precisão.';
+            } else {
+                endEmoji.textContent = '🌍';
+                endSubtitle.textContent = 'Jornada Concluída!';
+                endTitle.textContent = 'Viajante Curioso';
+                endMessage.textContent = 'Muito bem! Você chegou ao fim da jornada. Experimente níveis mais difíceis para multiplicar seus pontos!';
+            }
+        }
+
+        // Exposição explícita no escopo global (window)
+        window.toggleSound = toggleSound;
+        window.toggleInfoModal = toggleInfoModal;
+        window.setContinentModel = setContinentModel;
+        window.setDifficulty = setDifficulty;
+        window.startGame = startGame;
+        window.returnToMenu = returnToMenu;
+        window.restartCurrentGame = restartCurrentGame;
+        window.handleRegionClick = handleRegionClick;
+        window.nextQuestion = nextQuestion;
+    </script>
+</body>
+</html>
